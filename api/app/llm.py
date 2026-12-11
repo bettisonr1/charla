@@ -1,5 +1,6 @@
 """The model call, behind a small interface so tests (and, later, other backends) can swap it."""
 
+import json
 from collections.abc import AsyncIterator
 from functools import lru_cache
 from typing import Protocol
@@ -7,6 +8,7 @@ from typing import Protocol
 import structlog
 from anthropic import AsyncAnthropic
 from anthropic.types import MessageParam
+from pydantic import ValidationError
 
 from app.config import settings
 from app.prompts import CORRECTION_SYSTEM_PROMPT, build_correction_input
@@ -33,11 +35,27 @@ class LLM(Protocol):
 
 
 def parse_correction_report(text: str) -> CorrectionReport:
-    """Validate the model's JSON, tolerating a code fence or stray prose around it."""
-    start, end = text.find("{"), text.rfind("}")
-    if start < 0 or end < start:
-        raise ValueError("no JSON object in correction output")
-    return CorrectionReport.model_validate_json(text[start : end + 1])
+    """Validate the model's JSON, tolerating a code fence or stray prose around it.
+
+    Some models answer, then add "Wait, let me check..." and a second, revised object. The last
+    valid object is their final answer, so that is the one we use.
+    """
+    decoder = json.JSONDecoder()
+    report: CorrectionReport | None = None
+    index = 0
+    while (start := text.find("{", index)) >= 0:
+        try:
+            obj, index = decoder.raw_decode(text, start)
+        except ValueError:
+            index = start + 1
+            continue
+        try:
+            report = CorrectionReport.model_validate(obj)
+        except ValidationError:
+            pass
+    if report is None:
+        raise ValueError("no valid correction JSON in model output")
+    return report
 
 
 class AnthropicLLM:
