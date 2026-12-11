@@ -2,6 +2,7 @@ import asyncio
 import unicodedata
 from uuid import UUID
 
+import pytest
 from fastapi.testclient import TestClient
 
 from app.corrections import locate_corrections
@@ -66,6 +67,25 @@ def test_offsets_count_code_points_not_utf16_units() -> None:
 def test_parse_tolerates_code_fences() -> None:
     text = '```json\n{"corrections": [], "natural_rewrite": null}\n```'
     assert parse_correction_report(text).corrections == []
+
+
+def test_parse_uses_the_last_object_when_the_model_revises_its_answer() -> None:
+    first = '{"corrections": [], "natural_rewrite": null}'
+    second = (
+        '{"corrections": [{"original": "mucho hambre", "corrected": "mucha hambre", '
+        '"category": "gender_agreement", "explanation": "e"}], "natural_rewrite": null}'
+    )
+    report = parse_correction_report(f"{first}\n\nWait, I need to check one thing.\n\n{second}")
+    assert [c.original for c in report.corrections] == ["mucho hambre"]
+
+
+def test_parse_skips_invalid_objects_and_rejects_no_json() -> None:
+    good = '{"corrections": [], "natural_rewrite": null}'
+    assert parse_correction_report(f'{good} {{"nope": 1}}').corrections == []
+    with pytest.raises(ValueError):
+        parse_correction_report("no json here")
+    with pytest.raises(ValueError):
+        parse_correction_report('{"corrections": "not a list"}')
 
 
 # --- WebSocket ----------------------------------------------------------------------------
