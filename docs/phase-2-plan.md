@@ -84,7 +84,12 @@ Baseline eval (dev split, 3 runs, `claude-haiku-5-5`, result file in `api/evals/
 2.9 s), so the cheaper model wins. Fix accuracy compares the resulting sentence, not the span.
 
 Not done yet:
-- **p95 latency is above the 2 s target** (2.8 s). Not yet tuned.
+- **Latency: accepted at p95 about 2.8 s (target was 2 s).** Measured cause: Haiku 5.5 thinks by default and
+  the hidden thinking tokens dominate (a clean message emits ~90 tokens for a ~15-token answer). Tried on
+  dev, 3 runs: `thinking: disabled` gives p95 1.5 s but clean pass 90.5%, recall 83.7%, fix accuracy 78.8%;
+  `effort: low` gives p95 2.5 s, recall 84.4%, fix accuracy 86%. Both are worse than the baseline on
+  quality, so the app keeps default thinking. Untried: recover quality with prompt examples while thinking
+  is off; stream corrections as they complete.
 - **Parser bug:** `parse_correction_report` fails on replies with trailing text (seen on `multi-02`).
 - **Holdout split** not yet run; run it once before changing the prompt or model.
 - **Real cases.** The 74 cases are synthetic. Add Rob's own past mistakes.
