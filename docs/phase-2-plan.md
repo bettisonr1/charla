@@ -78,10 +78,15 @@ persistence, `user_message_saved`/`corrections` events, `MessageOut.corrections`
 sheet, `ended_at` + migration, `POST /conversations/{id}/end`, `GET /conversations/{id}/summary`,
 summary screen, read-only chat.
 
-Not done yet (needs `ANTHROPIC_API_KEY` and Rob's labels):
-- **Baseline eval run and Haiku-vs-Sonnet choice.** `correction_model` defaults to Haiku as an untested
-  guess. Run `uv run python -m evals.corrections --model <id> --runs 3 --split dev` for both models,
-  then commit the baseline with `git add -f api/evals/results/<file>.json`.
+Baseline eval (dev split, 3 runs, `claude-haiku-5-5`, result file in `api/evals/results/`): clean pass
+100%, false positives 0%, recall 88%, fix accuracy 92%, locate drop 0%, p50 1.4 s, p95 2.8 s.
+**Decision: Haiku** (`correction_model` default). Sonnet scored similarly (recall 90%, fix 93%, p95
+2.9 s), so the cheaper model wins. Fix accuracy compares the resulting sentence, not the span.
+
+Not done yet:
+- **p95 latency is above the 2 s target** (2.8 s). Not yet tuned.
+- **Parser bug:** `parse_correction_report` fails on replies with trailing text (seen on `multi-02`).
+- **Holdout split** not yet run; run it once before changing the prompt or model.
 - **Real cases.** The 74 cases are synthetic. Add Rob's own past mistakes.
 - **The 2-second latency check** on real hardware.
 

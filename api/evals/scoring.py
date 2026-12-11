@@ -66,6 +66,24 @@ def _overlaps(a: tuple[int, int], b: tuple[int, int]) -> bool:
     return a[0] < b[1] and b[0] < a[1]
 
 
+def _apply(message: str, span: tuple[int, int], replacement: str) -> str:
+    return message[: span[0]] + replacement + message[span[1] :]
+
+
+def _fix_matches(
+    case: Case, predicted: LocatedCorrection, expected: Expected, span: tuple[int, int]
+) -> bool:
+    """Compare the sentence each fix produces, so the model's span size does not matter.
+
+    A model that quotes "Dependo en mi madre" and one that quotes "Dependo en" both get credit
+    for "Dependo de mi madre"; the label's span only decides which error is being matched.
+    """
+    message = normalize(case.message)
+    got = fold(_apply(message, (predicted.start, predicted.end), predicted.corrected))
+    accepted = {expected.corrected, *expected.alt_corrected}
+    return got in {fold(_apply(message, span, fix)) for fix in accepted}
+
+
 @dataclass
 class CaseResult:
     case_id: str
@@ -112,7 +130,7 @@ def score_case(
         used.add(hit)
         result.matched += 1
         exp = case.expected[hit]
-        if fold(p.corrected) in {fold(exp.corrected), *(fold(a) for a in exp.alt_corrected)}:
+        if _fix_matches(case, p, exp, spans[hit]):  # type: ignore[arg-type]
             result.fix_correct += 1
         if p.category.value == exp.category:
             result.category_correct += 1
