@@ -134,3 +134,29 @@ chat shows it by eye), and a stylistic choice that is fine at B1 is not flagged 
   guard both directions; the rule "when in doubt, report nothing" stays.
 - **Deferred:** the per-skill estimate and level suggestion on the summary. When it is built, it
   reads `conversations.level` so it knows what level each conversation was at.
+
+## Status
+
+Built: `Level`/`Dialect` enums, `learner_settings` table and `conversations.level/dialect` columns
+(migration `5d2b8e41c7a9`), `GET/PUT /settings`, settings snapshotted at conversation creation, level
+profiles and dialect rules in the reply prompt, level ceiling in the correction prompt
+(`build_correction_system_prompt(level)`, `LLM.correct(..., level)`), 20 level-tagged correction
+cases (94 total) with a per-level table in the eval output, the reply-level eval
+(`evals/replies.py`, pure scoring in `evals/reply_scoring.py`), and on the web a settings control on
+Home plus a level badge in the chat header and conversation list.
+
+Not done yet (needs `ANTHROPIC_API_KEY`; nothing here was run against a real model):
+- **Step 3, tuning.** Run `uv run python -m evals.replies --runs 3` and the level-split correction
+  eval for Haiku and Sonnet, then adjust the profile wording until A2 < B1 < B2 holds and the
+  correction targets are met. The profile numbers in `LEVEL_PROFILES` are first guesses.
+- **Correction model choice** should be re-confirmed, since the prompt changed.
+- **The migration** was checked as generated SQL only (`alembic upgrade --sql`), not against a live
+  Postgres. Run `uv run alembic upgrade head` once with `docker compose up -d db`.
+- The new level cases are synthetic and the `level_diff` pairs are borderline by design; review the
+  labels before trusting the per-level numbers.
+- **Not seen in a browser:** the web tests pass, but I did not look at the settings control on a phone.
+
+Deviations from the plan:
+- `PUT /settings` requires both fields (the plan said so), so `LearnerSettings` has no field defaults;
+  defaults live in `app/schemas/settings.py` as `DEFAULT_LEVEL` / `DEFAULT_DIALECT`.
+- The conversation list also shows each conversation's level, which the plan did not mention.

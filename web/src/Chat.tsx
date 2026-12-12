@@ -5,7 +5,7 @@ import FlaggedText from './FlaggedText'
 import { useChat } from './useChat'
 
 export default function Chat({ conversationId }: { conversationId: string }) {
-  const { scenario, messages, streaming, status, error, waitingForReply, ended, send, end } =
+  const { scenario, level, messages, streaming, status, error, waitingForReply, ended, send, end } =
     useChat(conversationId)
   const [draft, setDraft] = useState('')
   const [selected, setSelected] = useState<Correction | null>(null)
@@ -36,6 +36,11 @@ export default function Chat({ conversationId }: { conversationId: string }) {
           ←
         </a>
         <p className="chat-scenario">{scenario}</p>
+        {level && (
+          <span className="level-badge" aria-label={`Level ${level}`}>
+            {level}
+          </span>
+        )}
         {ended ? (
           <a href={`#${conversationId}/summary`}>Summary</a>
         ) : (
