@@ -136,6 +136,64 @@ export function getSummary(id: string): Promise<ConversationSummary> {
   return request(`/conversations/${id}/summary`)
 }
 
+export type Direction = 'up' | 'down' | 'flat'
+
+export interface DashboardHeadline {
+  this_week_rate: number | null
+  last_week_rate: number | null
+  change_pct: number | null
+  words_this_week: number
+}
+
+export interface CategoryTrend {
+  category: ErrorCategory
+  total: number
+  this_week_rate: number | null
+  /** Oldest first, null for a week with no checked words. null overall: too little data. */
+  weekly_rates: (number | null)[] | null
+  direction: Direction | null
+  examples: SummaryExample[]
+}
+
+export interface RecurringMistake {
+  original: string
+  corrected: string
+  category: ErrorCategory
+  count: number
+  example_sentence: string
+}
+
+export interface WeekStats {
+  week_start: string
+  conversations: number
+  messages_sent: number
+  corrections: number
+  words: number
+}
+
+export interface RecentConversation {
+  id: string
+  scenario: string
+  created_at: string
+  ended_at: string | null
+  messages_sent: number
+  corrections: number
+}
+
+export interface Dashboard {
+  generated_at: string
+  window_weeks: number
+  headline: DashboardHeadline
+  categories: CategoryTrend[]
+  recurring: RecurringMistake[]
+  weeks: WeekStats[]
+  recent: RecentConversation[]
+}
+
+export function getDashboard(): Promise<Dashboard> {
+  return request('/dashboard')
+}
+
 /** Human-readable names for error categories. */
 export const CATEGORY_LABELS: Record<ErrorCategory, string> = {
   grammar: 'Grammar',

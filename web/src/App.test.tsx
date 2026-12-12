@@ -60,3 +60,20 @@ it('creates a conversation from a scenario and opens it', async () => {
   const post = fetchMock.mock.calls.find(([, init]) => init?.method === 'POST')
   expect(JSON.parse(post![1]!.body as string)).toEqual({ scenario: 'At the doctor' })
 })
+
+it('routes #dashboard to the dashboard, not a conversation', async () => {
+  window.location.hash = '#dashboard'
+  const fetchMock = stubFetch({ 'GET /dashboard': { weeks: [], categories: [], recurring: [], recent: [] } })
+  render(<App />)
+  expect(await screen.findByRole('heading', { name: 'Your progress' })).toBeInTheDocument()
+  expect(fetchMock).toHaveBeenCalledWith('/api/dashboard', undefined)
+})
+
+it('links to the dashboard from the home screen', async () => {
+  stubFetch({ 'GET /conversations': [] })
+  render(<App />)
+  expect(await screen.findByRole('link', { name: 'Your progress' })).toHaveAttribute(
+    'href',
+    '#dashboard',
+  )
+})

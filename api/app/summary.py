@@ -9,7 +9,17 @@ from app.schemas.conversation import (
     SummaryExample,
     SummaryGroup,
 )
-from app.schemas.correction import ErrorCategory, StoredCorrections
+from app.schemas.correction import ErrorCategory, LocatedCorrection, StoredCorrections
+
+
+def make_example(message: Message, c: LocatedCorrection) -> SummaryExample:
+    return SummaryExample(
+        sentence=message.content,
+        original=c.original,
+        corrected=c.corrected,
+        corrected_sentence=message.content[: c.start] + c.corrected + message.content[c.end :],
+        explanation=c.explanation,
+    )
 
 
 def build_summary(conversation: Conversation, messages: Sequence[Message]) -> ConversationSummary:
@@ -19,15 +29,7 @@ def build_summary(conversation: Conversation, messages: Sequence[Message]) -> Co
         if not m.corrections:
             continue
         for c in StoredCorrections.model_validate(m.corrections).corrections:
-            by_category[c.category].append(
-                SummaryExample(
-                    sentence=m.content,
-                    original=c.original,
-                    corrected=c.corrected,
-                    corrected_sentence=m.content[: c.start] + c.corrected + m.content[c.end :],
-                    explanation=c.explanation,
-                )
-            )
+            by_category[c.category].append(make_example(m, c))
     # Most frequent first; ties keep the order mistakes were made in (sorted() is stable).
     groups = [
         SummaryGroup(category=cat, count=len(examples), examples=examples)

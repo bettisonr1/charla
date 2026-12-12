@@ -46,6 +46,12 @@ class FakeStore:
     async def list_conversations(self) -> list[Conversation]:
         return sorted(self.conversations.values(), key=lambda c: c.created_at, reverse=True)
 
+    async def list_conversations_since(self, since: datetime) -> list[Conversation]:
+        return [c for c in await self.list_conversations() if c.created_at >= since]
+
+    async def list_user_messages_since(self, since: datetime) -> list[Message]:
+        return [m for m in self.messages if m.role == "user" and m.created_at >= since]
+
     async def get_conversation(self, conversation_id: UUID) -> Conversation | None:
         return self.conversations.get(conversation_id)
 
