@@ -72,7 +72,7 @@ it('routes #dashboard to the dashboard, not a conversation', async () => {
 it('links to the dashboard from the home screen', async () => {
   stubFetch({ 'GET /conversations': [] })
   render(<App />)
-  expect(await screen.findByRole('link', { name: 'Your progress' })).toHaveAttribute(
+  expect(await screen.findByRole('link', { name: 'Progress' })).toHaveAttribute(
     'href',
     '#dashboard',
   )
