@@ -103,6 +103,20 @@ def main() -> None:
             delta = f"{v['mean'] - previous['metrics'][name]['mean']:+.3f}"
         print(f"{name:<22}{v['mean']:>9.3f}{v['worst']:>9.3f}{'':>8}{delta:>9}{mark}")
 
+    levels = sorted({c.level for c in cases}, key=list(Level).index)
+    if len(levels) > 1:
+        by_id = {c.id: c.level for c in cases}
+        print(
+            f"\n{'level':<7}{'cases':>7}{'recall':>9}{'clean pass':>12}{'fp rate':>9}  (last run)"
+        )
+        for level in levels:
+            subset = [r for r in per_run[-1] if by_id[r.case_id] == level]
+            m = aggregate(subset)
+            print(
+                f"{level.value:<7}{len(subset):>7}{m.recall:>9.3f}{m.clean_pass_rate:>12.3f}"
+                f"{m.false_positive_rate:>9.3f}"
+            )
+
     failing = sorted(c for c, ok in verdicts.items() if not ok)
     print(f"\ncases passing every run: {len(verdicts) - len(failing)}/{len(verdicts)}")
     if failing:
