@@ -4,6 +4,7 @@ import {
   chatSocketUrl,
   endConversation,
   getConversation,
+  type Level,
   type Message,
   type ServerEvent,
 } from './api'
@@ -21,6 +22,7 @@ const MAX_RETRY_DELAY_MS = 10_000
  */
 export function useChat(conversationId: string) {
   const [scenario, setScenario] = useState('')
+  const [level, setLevel] = useState<Level | null>(null)
   const [messages, setMessages] = useState<Message[]>([])
   const [streaming, setStreaming] = useState('')
   const [status, setStatus] = useState<ChatStatus>('connecting')
@@ -47,6 +49,7 @@ export function useChat(conversationId: string) {
         const detail = await getConversation(conversationId)
         if (cancelled) return
         setScenario(detail.scenario)
+        setLevel(detail.level)
         setMessages(detail.messages)
         setStreaming('')
         if (detail.ended_at) {
@@ -162,5 +165,5 @@ export function useChat(conversationId: string) {
     !ended &&
     status === 'open' && !error && streaming === '' && (!last || last.role === 'user')
 
-  return { scenario, messages, streaming, status, error, waitingForReply, ended, send, end }
+  return { scenario, level, messages, streaming, status, error, waitingForReply, ended, send, end }
 }

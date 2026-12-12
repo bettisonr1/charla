@@ -8,6 +8,8 @@ import { FakeWebSocket, stubFetch, stubWebSocket } from './test/fakes'
 const detail = (messages: object[]) => ({
   id: 'c1',
   scenario: 'Ordering at a restaurant',
+  level: 'B2',
+  dialect: 'neutral',
   created_at: '2026-11-03T10:00:00Z',
   messages,
 })
@@ -183,4 +185,9 @@ it('opens an ended conversation read-only, without a socket', async () => {
   expect(screen.queryByLabelText('Your message')).not.toBeInTheDocument()
   expect(screen.getByText('This conversation has ended.')).toBeInTheDocument()
   expect(screen.getByRole('link', { name: 'Summary' })).toHaveAttribute('href', '#c1/summary')
+})
+
+it("shows the conversation's level in the header", async () => {
+  await openChat()
+  expect(screen.getByLabelText('Level B2')).toHaveTextContent('B2')
 })
