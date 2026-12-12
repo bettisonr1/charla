@@ -7,6 +7,7 @@ import structlog
 
 from app.llm import LLM
 from app.schemas.correction import CorrectionReport, LocatedCorrection
+from app.schemas.settings import DEFAULT_LEVEL, Level
 
 log = structlog.get_logger()
 
@@ -69,8 +70,10 @@ def locate_corrections(message: str, report: CorrectionReport) -> Located:
     return Located(kept, dropped)
 
 
-async def check_message(llm: LLM, message: str, context: str | None = None) -> Located:
+async def check_message(
+    llm: LLM, message: str, context: str | None = None, level: Level = DEFAULT_LEVEL
+) -> Located:
     """The production correction path: model call, then locate-and-validate. Also used by evals."""
     message = normalize(message)
-    report = await llm.correct(message, context)
+    report = await llm.correct(message, context, level)
     return locate_corrections(message, report)

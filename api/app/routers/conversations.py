@@ -38,6 +38,7 @@ from app.schemas.conversation import (
     MessageOut,
 )
 from app.schemas.correction import StoredCorrections
+from app.schemas.settings import Dialect, Level
 from app.store import Store, get_store
 from app.summary import build_summary
 
@@ -60,6 +61,8 @@ async def create_conversation(body: ConversationCreate, store: StoreDep) -> Conv
         "conversation_created",
         conversation_id=str(conversation.id),
         scenario_length=len(conversation.scenario),
+        level=conversation.level,
+        dialect=conversation.dialect,
     )
     return conversation
 
@@ -78,6 +81,8 @@ async def get_conversation(conversation_id: UUID, store: StoreDep) -> Conversati
     return ConversationDetail(
         id=conversation.id,
         scenario=conversation.scenario,
+        level=Level(conversation.level),
+        dialect=Dialect(conversation.dialect),
         created_at=conversation.created_at,
         ended_at=conversation.ended_at,
         messages=[MessageOut.model_validate(m) for m in messages],
@@ -118,7 +123,9 @@ async def _send(ws: WebSocket, event: dict[str, Any]) -> None:
 async def _reply(ws: WebSocket, store: Store, llm: LLM, conversation: Conversation) -> None:
     """Stream the agent's next reply to the client, then save it."""
     history = await store.list_messages(conversation.id)
-    system = build_system_prompt(conversation.scenario)
+    system = build_system_prompt(
+        conversation.scenario, Level(conversation.level), Dialect(conversation.dialect)
+    )
     parts: list[str] = []
     try:
         async for chunk in llm.stream_reply(system, to_api_messages(history)):
@@ -152,14 +159,20 @@ async def _reply(ws: WebSocket, store: Store, llm: LLM, conversation: Conversati
 
 
 async def _correct(
-    ws: WebSocket, store: Store, llm: LLM, message_id: UUID, content: str, context: str | None
+    ws: WebSocket,
+    store: Store,
+    llm: LLM,
+    message_id: UUID,
+    content: str,
+    context: str | None,
+    level: Level,
 ) -> None:
     """Check one learner message in the background. Never raises and never sends `error`.
 
     It outlives a closed socket on purpose: the result is still saved, and shows on reload.
     """
     try:
-        located = await check_message(llm, content, context)
+        located = await check_message(llm, content, context, level)
         stored = StoredCorrections(corrections=located.corrections)
         await store.save_corrections(message_id, stored)
     except Exception:
@@ -221,7 +234,10 @@ async def chat(ws: WebSocket, conversation_id: UUID, store: StoreDep, llm: LLMDe
                 "user_message", conversation_id=str(conversation_id), content_length=len(content)
             )
             await _send(ws, {"type": "user_message_saved", "id": str(saved.id)})
-            pending.spawn(conversation_id, _correct(ws, store, llm, saved.id, content, context))
+            pending.spawn(
+                conversation_id,
+                _correct(ws, store, llm, saved.id, content, context, Level(conversation.level)),
+            )
             await _reply(ws, store, llm, conversation)
     except WebSocketDisconnect:
         log.info("chat_disconnected", conversation_id=str(conversation_id))

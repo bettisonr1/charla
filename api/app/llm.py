@@ -9,8 +9,9 @@ from anthropic import AsyncAnthropic
 from anthropic.types import MessageParam
 
 from app.config import settings
-from app.prompts import CORRECTION_SYSTEM_PROMPT, build_correction_input
+from app.prompts import build_correction_input, build_correction_system_prompt
 from app.schemas.correction import CorrectionReport
+from app.schemas.settings import DEFAULT_LEVEL, Level
 
 log = structlog.get_logger()
 
@@ -27,7 +28,9 @@ class LLM(Protocol):
         """Yield the agent's reply as it is generated."""
         ...
 
-    async def correct(self, message: str, context: str | None = None) -> CorrectionReport:
+    async def correct(
+        self, message: str, context: str | None = None, level: Level = DEFAULT_LEVEL
+    ) -> CorrectionReport:
         """Review one learner message. `context` is the agent turn it answers, if any."""
         ...
 
@@ -63,13 +66,20 @@ class AnthropicLLM:
             async for text in stream.text_stream:
                 yield text
 
-    async def correct(self, message: str, context: str | None = None) -> CorrectionReport:
+    async def correct(
+        self, message: str, context: str | None = None, level: Level = DEFAULT_LEVEL
+    ) -> CorrectionReport:
         client = self._get_client()
-        log.info("correction_call", model=settings.correction_model, message_length=len(message))
+        log.info(
+            "correction_call",
+            model=settings.correction_model,
+            message_length=len(message),
+            level=level.value,
+        )
         response = await client.messages.create(
             model=settings.correction_model,
             max_tokens=CORRECTION_MAX_TOKENS,
-            system=CORRECTION_SYSTEM_PROMPT,
+            system=build_correction_system_prompt(level),
             messages=[{"role": "user", "content": build_correction_input(message, context)}],
         )
         text = "".join(block.text for block in response.content if block.type == "text")

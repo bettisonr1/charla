@@ -9,14 +9,21 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.db import SessionLocal, get_session
-from app.models import Conversation, Message
+from app.models import Conversation, LearnerSettingsRow, Message
 from app.schemas.correction import StoredCorrections
+from app.schemas.settings import LearnerSettings
 
 LIST_LIMIT = 50
 
 
 class Store(Protocol):
-    async def create_conversation(self, scenario: str) -> Conversation: ...
+    async def get_settings(self) -> LearnerSettings: ...
+
+    async def save_settings(self, settings: LearnerSettings) -> LearnerSettings: ...
+
+    async def create_conversation(self, scenario: str) -> Conversation:
+        """Create a conversation, snapshotting the current learner settings onto it."""
+        ...
 
     async def list_conversations(self) -> list[Conversation]:
         """Most recent first."""
@@ -47,8 +54,30 @@ class SqlStore:
         self._session = session
         self._session_factory = session_factory
 
+    async def _settings_row(self) -> LearnerSettingsRow:
+        row = await self._session.get(LearnerSettingsRow, 1, populate_existing=True)
+        if row is None:  # the migration seeds it; this covers a database that skipped that
+            row = LearnerSettingsRow(id=1)
+            self._session.add(row)
+            await self._session.flush()
+        return row
+
+    async def get_settings(self) -> LearnerSettings:
+        row = await self._settings_row()
+        return LearnerSettings(level=row.level, dialect=row.dialect)
+
+    async def save_settings(self, settings: LearnerSettings) -> LearnerSettings:
+        row = await self._settings_row()
+        row.level = settings.level.value
+        row.dialect = settings.dialect.value
+        await self._session.commit()
+        return settings
+
     async def create_conversation(self, scenario: str) -> Conversation:
-        conversation = Conversation(scenario=scenario)
+        current = await self.get_settings()
+        conversation = Conversation(
+            scenario=scenario, level=current.level.value, dialect=current.dialect.value
+        )
         self._session.add(conversation)
         await self._session.commit()
         await self._session.refresh(conversation)
