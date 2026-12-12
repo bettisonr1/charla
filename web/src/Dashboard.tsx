@@ -7,6 +7,7 @@ import {
   type Direction,
 } from './api'
 import Sparkline from './Sparkline'
+import TabBar from './TabBar'
 
 const DIRECTION: Record<Direction, { arrow: string; text: string }> = {
   up: { arrow: '↑', text: 'more mistakes lately' },
@@ -100,11 +101,8 @@ export default function Dashboard() {
   const busiest = data ? Math.max(1, ...data.weeks.map((w) => w.conversations)) : 1
 
   return (
-    <main className="dashboard">
+    <main className="dashboard with-tabbar">
       <header className="summary-header">
-        <a href="#" aria-label="Back to conversations">
-          ←
-        </a>
         <h1>Your progress</h1>
       </header>
 
@@ -120,20 +118,6 @@ export default function Dashboard() {
       {data && hasData && (
         <>
           <Headline data={data} />
-
-          <section className="dash-card">
-            <h2>By type of mistake</h2>
-            <p className="dash-muted">Mistakes per 100 words this week, with the last 8 weeks.</p>
-            {data.categories.length === 0 ? (
-              <p>No mistakes flagged in the last 8 weeks. ¡Muy bien!</p>
-            ) : (
-              <ul className="dash-category-list">
-                {data.categories.map((c) => (
-                  <CategoryRow key={c.category} trend={c} />
-                ))}
-              </ul>
-            )}
-          </section>
 
           {data.recurring.length > 0 && (
             <section className="dash-card">
@@ -151,6 +135,20 @@ export default function Dashboard() {
               </ul>
             </section>
           )}
+
+          <section className="dash-card">
+            <h2>By type of mistake</h2>
+            <p className="dash-muted">Mistakes per 100 words this week, with the last 8 weeks.</p>
+            {data.categories.length === 0 ? (
+              <p>No mistakes flagged in the last 8 weeks. ¡Muy bien!</p>
+            ) : (
+              <ul className="dash-category-list">
+                {data.categories.map((c) => (
+                  <CategoryRow key={c.category} trend={c} />
+                ))}
+              </ul>
+            )}
+          </section>
 
           <section className="dash-card">
             <h2>Practice</h2>
@@ -186,6 +184,7 @@ export default function Dashboard() {
           )}
         </>
       )}
+      <TabBar current="progress" />
     </main>
   )
 }

@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { createConversation, listConversations, type Conversation } from './api'
 import LearnerSettingsForm from './LearnerSettingsForm'
+import TabBar from './TabBar'
 
 const MAX_SCENARIO_LENGTH = 500
 
@@ -32,13 +33,9 @@ export default function Home() {
   }
 
   return (
-    <main className="home">
+    <main className="home with-tabbar">
       <h1>Charla</h1>
-      <p>
-        <a href="#dashboard">Your progress</a>
-      </p>
-      <LearnerSettingsForm />
-      <form onSubmit={onSubmit}>
+      <form className="home-new" onSubmit={onSubmit}>
         <label htmlFor="scenario">What do you want to practise?</label>
         <textarea
           id="scenario"
@@ -56,17 +53,26 @@ export default function Home() {
 
       {conversations.length > 0 && (
         <section>
-          <h2>Recent</h2>
-          <ul className="conversation-list">
+          <h2>Your conversations</h2>
+          <ul className="conversation-cards">
             {conversations.map((c) => (
-              <li key={c.id}>
-                <a href={`#${c.id}`}>{c.scenario}</a>{' '}
-                <span className="level-badge">{c.level}</span>
+              <li key={c.id} className={c.ended_at ? 'card' : 'card active'}>
+                <span className="card-status">{c.ended_at ? 'Summary ready' : 'In progress'}</span>
+                <a href={c.ended_at ? `#${c.id}/summary` : `#${c.id}`}>{c.scenario}</a>
+                <span className="card-meta">
+                  {c.level} · {new Date(c.created_at).toLocaleDateString()}
+                </span>
               </li>
             ))}
           </ul>
         </section>
       )}
+
+      <details className="home-settings">
+        <summary>Level and dialect</summary>
+        <LearnerSettingsForm />
+      </details>
+      <TabBar current="chats" />
     </main>
   )
 }

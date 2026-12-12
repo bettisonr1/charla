@@ -16,6 +16,7 @@ export default function Chat({ conversationId }: { conversationId: string }) {
     endRef.current?.scrollIntoView?.({ block: 'end' })
   }, [messages, streaming, waitingForReply])
 
+  const flagCount = messages.reduce((n, m) => n + (m.corrections?.length ?? 0), 0)
   const busy = streaming !== '' || waitingForReply
   const canSend = status === 'open' && !busy && draft.trim() !== ''
 
@@ -35,12 +36,21 @@ export default function Chat({ conversationId }: { conversationId: string }) {
         <a href="#" aria-label="Back to conversations">
           ←
         </a>
-        <p className="chat-scenario">{scenario}</p>
-        {level && (
-          <span className="level-badge" aria-label={`Level ${level}`}>
-            {level}
-          </span>
-        )}
+        <div className="chat-title">
+          <p className="chat-scenario">{scenario}</p>
+          <p className="chat-sub">
+            {level && (
+              <span className="level-badge" aria-label={`Level ${level}`}>
+                {level}
+              </span>
+            )}
+            {flagCount > 0 && (
+              <span>
+                {flagCount} {flagCount === 1 ? 'mistake' : 'mistakes'} flagged
+              </span>
+            )}
+          </p>
+        </div>
         {ended ? (
           <a href={`#${conversationId}/summary`}>Summary</a>
         ) : (
