@@ -22,6 +22,14 @@ class Store(Protocol):
         """Most recent first."""
         ...
 
+    async def list_conversations_since(self, since: datetime) -> list[Conversation]:
+        """Conversations created at or after `since`, most recent first, with no row cap."""
+        ...
+
+    async def list_user_messages_since(self, since: datetime) -> list[Message]:
+        """The learner's messages created at or after `since`, across all conversations."""
+        ...
+
     async def get_conversation(self, conversation_id: UUID) -> Conversation | None: ...
 
     async def list_messages(self, conversation_id: UUID) -> list[Message]:
@@ -57,6 +65,22 @@ class SqlStore:
     async def list_conversations(self) -> list[Conversation]:
         result = await self._session.scalars(
             select(Conversation).order_by(Conversation.created_at.desc()).limit(LIST_LIMIT)
+        )
+        return list(result)
+
+    async def list_conversations_since(self, since: datetime) -> list[Conversation]:
+        result = await self._session.scalars(
+            select(Conversation)
+            .where(Conversation.created_at >= since)
+            .order_by(Conversation.created_at.desc())
+        )
+        return list(result)
+
+    async def list_user_messages_since(self, since: datetime) -> list[Message]:
+        result = await self._session.scalars(
+            select(Message)
+            .where(Message.role == "user", Message.created_at >= since)
+            .order_by(Message.created_at, Message.id)
         )
         return list(result)
 

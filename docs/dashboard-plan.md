@@ -1,5 +1,7 @@
 # Dashboard v1 plan
 
+**Status:** implemented (weeks are Monday-start UTC, as proposed).
+
 **Goal:** one mobile-first screen that shows whether you are improving and what to work on, built
 only from data Charla already stores. No migration, no LLM calls.
 

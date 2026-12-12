@@ -259,7 +259,8 @@ button:disabled {
   font-size: 1.25rem;
 }
 
-.summary h1 {
+.summary h1,
+.dashboard h1 {
   margin: 0;
   font-size: 1.25rem;
 }
@@ -293,4 +294,178 @@ button:disabled {
 .count {
   opacity: 0.6;
   font-weight: normal;
+}
+
+/* Dashboard */
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.dashboard p,
+.dashboard ul,
+.dashboard ol {
+  margin: 0;
+}
+
+.dash-card {
+  margin-top: 1rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.dash-card h2 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.dash-muted {
+  font-size: 0.85rem;
+  opacity: 0.65;
+}
+
+.dash-big {
+  font-size: 2rem;
+  font-weight: 700;
+}
+
+.dash-big span {
+  font-size: 0.9rem;
+  font-weight: normal;
+  opacity: 0.7;
+}
+
+.dash-category-list,
+.dash-recurring,
+.dash-examples {
+  padding: 0;
+  list-style: none;
+}
+
+.dash-category,
+.dash-recurring li {
+  border-bottom: 1px solid var(--border);
+}
+
+.dash-category:last-child,
+.dash-recurring li:last-child {
+  border-bottom: none;
+}
+
+.dash-recurring li {
+  padding: 0.5rem 0;
+}
+
+.dash-category button {
+  display: grid;
+  grid-template-columns: 1fr 5rem 2.5rem 1.25rem;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.dash-category-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dash-category-rate {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.dash-direction {
+  text-align: center;
+}
+
+.dash-category button .dash-muted {
+  grid-column: 2;
+  font-size: 0.7rem;
+  line-height: 1.1;
+}
+
+.sparkline {
+  fill: currentcolor;
+  stroke: currentcolor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.sparkline polyline {
+  fill: none;
+}
+
+.dash-examples {
+  padding: 0 0 0.5rem;
+}
+
+.dash-examples li {
+  margin-bottom: 0.75rem;
+}
+
+.dash-weeks {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 0.35rem;
+  padding: 0;
+  list-style: none;
+  height: 5rem;
+}
+
+.dash-weeks li {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 0.2rem;
+  min-height: 0;
+}
+
+.dash-bar {
+  display: block;
+  width: 100%;
+  min-height: 2px;
+  background: var(--user-bg);
+  border-radius: 2px;
+}
+
+.dash-weeks-count {
+  font-size: 0.75rem;
+  opacity: 0.7;
+}
+
+.dash-card .conversation-list {
+  margin: 0;
+  padding: 0;
+}
+
+.dash-card .conversation-list li {
+  display: flex;
+  flex-direction: column;
+}
+
+.dash-card .conversation-list a {
+  padding: 0.5rem 0 0;
+}
+
+.dash-card .conversation-list .dash-muted {
+  padding-bottom: 0.5rem;
 }

@@ -33,6 +33,9 @@ export default function Home() {
   return (
     <main className="home">
       <h1>Charla</h1>
+      <p>
+        <a href="#dashboard">Your progress</a>
+      </p>
       <form onSubmit={onSubmit}>
         <label htmlFor="scenario">What do you want to practise?</label>
         <textarea
