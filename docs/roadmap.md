@@ -13,6 +13,9 @@ what earlier ones build. "Seamless" is not a phase; it is a bar every phase has 
 | 6 | Audio and video content | upload a recording or video and ask questions about it |
 | 7 | Learner memory | have recurring mistakes shape future conversations |
 
+Alongside the phases there is a dashboard track (see "Dashboard track" below) that builds on the
+corrections data from phase 2.
+
 Requests 2 and 4 from the original list (summarise mistakes, highlight errors in real time) share one
 mechanism, so they are built together in phase 2.
 
@@ -113,6 +116,20 @@ and Phase 2 already stores the data it needs.
 - Feeds the Phase 3 level estimate.
 
 **Done when:** a mistake you made last week gets deliberately exercised in this week's conversation.
+
+## Dashboard track
+
+A progress screen built on stored corrections. It runs alongside the phases above and needs only
+phase 2 data to start. Full v1 plan: [dashboard-plan.md](dashboard-plan.md).
+
+| Step | What | Depends on |
+|------|------|-----------|
+| D1 | **Dashboard v1:** errors per 100 words this week vs last, category trends with sparklines, recurring mistakes, consistency strip, recent conversations. No migration, no LLM calls. | Phase 2 |
+| D2 | **Mistake flashcards:** spaced-repetition cards built from your own corrected sentences. Front is your sentence with the flagged fragment highlighted, back is the fix and the explanation. Needs a card-state table (next due, interval) and a migration. Reuses the recurring-mistake grouping from D1; semantic grouping can wait for phase 7. | D1 |
+| D3 | **Naturalness rating:** add a `naturalness` score (1-5 with a one-line reason) to `CorrectionReport`, so clean messages are rated too. Needs a prompt change and gold naturalness labels in the eval set before it is trusted. Shown as a weekly average on the dashboard, never per message, because LLM scores are noisy. | D1, phase 2 evals |
+
+D3 changes the central `CorrectionReport` contract, so it needs the same care as any change to
+it: update the eval set first, and check that existing stored corrections still validate.
 
 ## Seamless: the bar for every phase
 
