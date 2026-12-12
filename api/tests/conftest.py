@@ -11,6 +11,7 @@ from app.llm import get_llm
 from app.main import app
 from app.models import Conversation, Message
 from app.schemas.correction import CorrectionReport, StoredCorrections
+from app.schemas.settings import Dialect, LearnerSettings, Level
 from app.store import get_store
 
 
@@ -21,10 +22,23 @@ class FakeStore:
         self.conversations: dict[UUID, Conversation] = {}
         self.messages: list[Message] = []
         self.fail_saves = False
+        self.settings = LearnerSettings(level=Level.B1, dialect=Dialect.NEUTRAL)
+
+    async def get_settings(self) -> LearnerSettings:
+        return self.settings
+
+    async def save_settings(self, settings: LearnerSettings) -> LearnerSettings:
+        self.settings = settings
+        return settings
 
     async def create_conversation(self, scenario: str) -> Conversation:
         conversation = Conversation(
-            id=uuid4(), scenario=scenario, created_at=datetime.now(UTC), ended_at=None
+            id=uuid4(),
+            scenario=scenario,
+            level=self.settings.level.value,
+            dialect=self.settings.dialect.value,
+            created_at=datetime.now(UTC),
+            ended_at=None,
         )
         self.conversations[conversation.id] = conversation
         return conversation
@@ -77,7 +91,7 @@ class FakeLLM:
         self.report = CorrectionReport()
         self.correct_error: Exception | None = None
         self.correct_gate: asyncio.Event | None = None  # set to hold corrections back
-        self.correct_calls: list[tuple[str, str | None]] = []
+        self.correct_calls: list[tuple[str, str | None, Level]] = []
 
     async def stream_reply(self, system: str, messages: list[MessageParam]) -> AsyncIterator[str]:
         self.calls.append((system, list(messages)))
@@ -86,8 +100,10 @@ class FakeLLM:
         for chunk in self.chunks:
             yield chunk
 
-    async def correct(self, message: str, context: str | None = None) -> CorrectionReport:
-        self.correct_calls.append((message, context))
+    async def correct(
+        self, message: str, context: str | None = None, level: Level = Level.B1
+    ) -> CorrectionReport:
+        self.correct_calls.append((message, context, level))
         if self.correct_gate is not None:
             await self.correct_gate.wait()
         if self.correct_error is not None:

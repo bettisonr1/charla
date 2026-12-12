@@ -31,9 +31,28 @@ export interface Message {
   created_at: string
 }
 
+export type Level = 'A2' | 'B1' | 'B2'
+export type Dialect = 'neutral' | 'spain' | 'mexico' | 'argentina'
+
+export const LEVELS: Level[] = ['A2', 'B1', 'B2']
+
+export const DIALECT_LABELS: Record<Dialect, string> = {
+  neutral: 'Neutral',
+  spain: 'Spain',
+  mexico: 'Mexico',
+  argentina: 'Argentina',
+}
+
+export interface LearnerSettings {
+  level: Level
+  dialect: Dialect
+}
+
 export interface Conversation {
   id: string
   scenario: string
+  level: Level
+  dialect: Dialect
   created_at: string
   ended_at?: string | null
 }
@@ -64,6 +83,18 @@ export function createConversation(scenario: string): Promise<Conversation> {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ scenario }),
+  })
+}
+
+export function getSettings(): Promise<LearnerSettings> {
+  return request('/settings')
+}
+
+export function saveSettings(settings: LearnerSettings): Promise<LearnerSettings> {
+  return request('/settings', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(settings),
   })
 }
 

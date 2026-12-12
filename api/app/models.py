@@ -4,7 +4,7 @@ from datetime import datetime
 from typing import Any
 from uuid import UUID, uuid4
 
-from sqlalchemy import DateTime, ForeignKey, Text, func
+from sqlalchemy import CheckConstraint, DateTime, ForeignKey, SmallInteger, Text, func
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -16,6 +16,9 @@ class Conversation(Base):
 
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
     scenario: Mapped[str] = mapped_column(Text)
+    # Snapshot of the learner's settings when the conversation was created (see LearnerSettings).
+    level: Mapped[str] = mapped_column(Text, default="B1", server_default="B1")
+    dialect: Mapped[str] = mapped_column(Text, default="neutral", server_default="neutral")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     # Set when the learner ends the conversation; it is read-only from then on.
     ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
@@ -37,3 +40,14 @@ class Message(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     conversation: Mapped[Conversation] = relationship(back_populates="messages")
+
+
+class LearnerSettingsRow(Base):
+    """The single settings row (id is always 1). Seeded by the migration."""
+
+    __tablename__ = "learner_settings"
+    __table_args__ = (CheckConstraint("id = 1", name="learner_settings_singleton"),)
+
+    id: Mapped[int] = mapped_column(SmallInteger, primary_key=True, autoincrement=False, default=1)
+    level: Mapped[str] = mapped_column(Text, default="B1", server_default="B1")
+    dialect: Mapped[str] = mapped_column(Text, default="neutral", server_default="neutral")

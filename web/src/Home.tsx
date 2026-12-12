@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { createConversation, listConversations, type Conversation } from './api'
+import LearnerSettingsForm from './LearnerSettingsForm'
 
 const MAX_SCENARIO_LENGTH = 500
 
@@ -36,6 +37,7 @@ export default function Home() {
       <p>
         <a href="#dashboard">Your progress</a>
       </p>
+      <LearnerSettingsForm />
       <form onSubmit={onSubmit}>
         <label htmlFor="scenario">What do you want to practise?</label>
         <textarea
@@ -58,7 +60,8 @@ export default function Home() {
           <ul className="conversation-list">
             {conversations.map((c) => (
               <li key={c.id}>
-                <a href={`#${c.id}`}>{c.scenario}</a>
+                <a href={`#${c.id}`}>{c.scenario}</a>{' '}
+                <span className="level-badge">{c.level}</span>
               </li>
             ))}
           </ul>

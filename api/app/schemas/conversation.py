@@ -7,6 +7,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.schemas.correction import ErrorCategory, LocatedCorrection
+from app.schemas.settings import Dialect, Level
 
 MAX_SCENARIO_LENGTH = 500
 MAX_MESSAGE_LENGTH = 2000
@@ -40,6 +41,8 @@ class ConversationOut(BaseModel):
 
     id: UUID
     scenario: str
+    level: Level
+    dialect: Dialect
     created_at: datetime
     ended_at: datetime | None = None
 

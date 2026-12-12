@@ -15,8 +15,15 @@ afterEach(() => {
 
 it('lists past conversations on the home screen', async () => {
   stubFetch({
+    'GET /settings': { level: 'B1', dialect: 'neutral' },
     'GET /conversations': [
-      { id: 'c1', scenario: 'Ordering at a restaurant', created_at: '2026-11-03T10:00:00Z' },
+      {
+        id: 'c1',
+        scenario: 'Ordering at a restaurant',
+        level: 'B1',
+        dialect: 'neutral',
+        created_at: '2026-11-03T10:00:00Z',
+      },
     ],
   })
   render(<App />)
@@ -26,15 +33,20 @@ it('lists past conversations on the home screen', async () => {
 
 it('creates a conversation from a scenario and opens it', async () => {
   const fetchMock = stubFetch({
+    'GET /settings': { level: 'B1', dialect: 'neutral' },
     'GET /conversations': [],
     'POST /conversations': {
       id: 'c2',
       scenario: 'At the doctor',
+      level: 'B1',
+      dialect: 'neutral',
       created_at: '2026-11-03T10:00:00Z',
     },
     'GET /conversations/c2': {
       id: 'c2',
       scenario: 'At the doctor',
+      level: 'B1',
+      dialect: 'neutral',
       created_at: '2026-11-03T10:00:00Z',
       messages: [],
     },

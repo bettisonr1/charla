@@ -5,6 +5,7 @@ from dataclasses import dataclass, field
 
 from app.corrections import normalize
 from app.schemas.correction import LocatedCorrection
+from app.schemas.settings import DEFAULT_LEVEL, Level
 
 
 @dataclass(frozen=True)
@@ -23,6 +24,7 @@ class Case:
     context: str | None = None
     tags: tuple[str, ...] = ()
     split: str = "dev"
+    level: Level = DEFAULT_LEVEL
 
 
 def parse_case(raw: dict[str, object]) -> Case:
@@ -42,6 +44,7 @@ def parse_case(raw: dict[str, object]) -> Case:
         context=str(raw["context"]) if raw.get("context") else None,
         tags=tuple(raw.get("tags", ())),  # type: ignore[arg-type]
         split=str(raw.get("split", "dev")),
+        level=Level(str(raw.get("level", DEFAULT_LEVEL.value))),
     )
 
 
