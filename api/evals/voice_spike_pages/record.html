@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Voice spike: record clips</title>
+<style>
+  body { font: 16px/1.4 system-ui, sans-serif; margin: 0 auto; max-width: 36rem; padding: 1rem; }
+  .script { font-size: 1.6rem; margin: 1rem 0; min-height: 4rem; }
+  .prompt { font-style: italic; }
+  .hint { color: #555; font-size: .9rem; }
+  button { font-size: 1.1rem; padding: .7rem 1.1rem; margin: .25rem .25rem .25rem 0; border-radius: .5rem; border: 1px solid #888; background: #f4f4f4; }
+  #rec.on { background: #c62828; color: #fff; border-color: #c62828; }
+  ol { padding-left: 1.4rem; font-size: .9rem; }
+  li { cursor: pointer; }
+  li.done { color: #2e7d32; }
+  li.current { font-weight: bold; }
+  audio { width: 100%; margin: .5rem 0; }
+</style>
+</head>
+<body>
+<h1>Record clips</h1>
+<p class="hint">Read at a normal pace, as you'd speak, not carefully enunciated. <strong>Say mistakes exactly as written</strong>:
+the point is to hear whether speech-to-text keeps them. Play it back; if you fixed a mistake by accident, record again.</p>
+<div id="pos" class="hint"></div>
+<div id="script" class="script"></div>
+<button id="rec">Record</button>
+<audio id="play" controls hidden></audio>
+<div>
+  <button id="keep" disabled>Keep and next</button>
+  <button id="skip">Skip</button>
+</div>
+<p id="status" class="hint"></p>
+<ol id="list"></ol>
+<script>
+const $ = (id) => document.getElementById(id)
+let clips = [], index = 0, recorder = null, chunks = [], blob = null, stream = null
+
+async function load() {
+  clips = await (await fetch('/clips')).json()
+  const firstTodo = clips.findIndex((c) => !c.recorded)
+  index = firstTodo < 0 ? 0 : firstTodo
+  render()
+}
+
+function render() {
+  const clip = clips[index]
+  $('pos').textContent = `${index + 1} / ${clips.length} · ${clip.kind} · ${clip.id}`
+  $('script').innerHTML = ''
+  if (clip.script) {
+    $('script').textContent = clip.script
+  } else {
+    const p = document.createElement('div')
+    p.className = 'prompt'
+    p.textContent = `Answer freely, 15–30 seconds: ${clip.prompt}`
+    $('script').appendChild(p)
+  }
+  blob = null
+  $('keep').disabled = true
+  $('play').hidden = !clip.recorded
+  if (clip.recorded) $('play').src = `/audio/${clip.id}?t=${Date.now()}`
+  $('list').innerHTML = ''
+  clips.forEach((c, i) => {
+    const li = document.createElement('li')
+    li.textContent = c.script || c.prompt
+    li.className = (c.recorded ? 'done ' : '') + (i === index ? 'current' : '')
+    li.onclick = () => { index = i; render() }
+    $('list').appendChild(li)
+  })
+}
+
+function pickMime() {
+  for (const type of ['audio/webm;codecs=opus', 'audio/mp4', 'audio/ogg;codecs=opus']) {
+    if (MediaRecorder.isTypeSupported(type)) return type
+  }
+  return ''
+}
+
+$('rec').onclick = async () => {
+  if (recorder && recorder.state === 'recording') { recorder.stop(); return }
+  // The same constraints the app will use, so the spike hears what the app will send.
+  stream = stream || await navigator.mediaDevices.getUserMedia({
+    audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+  })
+  const mimeType = pickMime()
+  recorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined)
+  chunks = []
+  recorder.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data) }
+  recorder.onstop = () => {
+    blob = new Blob(chunks, { type: recorder.mimeType })
+    $('play').src = URL.createObjectURL(blob)
+    $('play').hidden = false
+    $('keep').disabled = false
+    $('rec').textContent = 'Record again'
+    $('rec').classList.remove('on')
+  }
+  recorder.start()
+  $('rec').textContent = 'Stop'
+  $('rec').classList.add('on')
+}
+
+$('keep').onclick = async () => {
+  const clip = clips[index]
+  $('status').textContent = 'Saving…'
+  const res = await fetch(`/upload/${clip.id}`, {
+    method: 'POST', headers: { 'Content-Type': blob.type }, body: blob,
+  })
+  $('status').textContent = res.ok ? `Saved ${clip.id} (${blob.type})` : `Save failed: ${res.status}`
+  if (!res.ok) return
+  clip.recorded = true
+  next()
+}
+
+$('skip').onclick = next
+function next() {
+  index = Math.min(index + 1, clips.length - 1)
+  $('rec').textContent = 'Record'
+  render()
+}
+
+load()
+</script>
+</body>
+</html>

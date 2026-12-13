@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Voice spike: rate voices</title>
+<style>
+  body { font: 16px/1.4 system-ui, sans-serif; margin: 0 auto; max-width: 40rem; padding: 1rem; }
+  section { border-top: 1px solid #ccc; padding: .75rem 0; }
+  .text { font-size: 1.1rem; margin-bottom: .5rem; }
+  .clip { display: flex; align-items: center; gap: .5rem; margin: .4rem 0; flex-wrap: wrap; }
+  .clip audio { flex: 1 1 14rem; }
+  .hint { color: #555; font-size: .9rem; }
+  button { font-size: 1.1rem; padding: .7rem 1.1rem; border-radius: .5rem; }
+</style>
+</head>
+<body>
+<h1>Rate voices (blind)</h1>
+<p class="hint">Vendors are hidden and shuffled for each sentence. Rate each clip 1–5 for how natural it sounds
+as a Spanish conversation partner (5 = could be a person). At 0.85×, also judge whether slowing it made it worse.</p>
+<div id="items"></div>
+<button id="save">Save ratings</button>
+<p id="status" class="hint"></p>
+<script>
+const ratings = {}
+async function load() {
+  const groups = await (await fetch('/items')).json()
+  const root = document.getElementById('items')
+  for (const g of groups) {
+    const s = document.createElement('section')
+    s.innerHTML = `<div class="hint">${g.label}</div><div class="text"></div>`
+    s.querySelector('.text').textContent = g.text
+    for (const clip of g.clips) {
+      const row = document.createElement('div')
+      row.className = 'clip'
+      row.innerHTML = `<strong>${clip.label}</strong><audio controls preload="none" src="/tts/${clip.token}"></audio>`
+      const select = document.createElement('select')
+      select.innerHTML = '<option value="">–</option>' + [1, 2, 3, 4, 5].map((n) => `<option>${n}</option>`).join('')
+      select.onchange = () => { if (select.value) ratings[clip.token] = Number(select.value); else delete ratings[clip.token] }
+      row.appendChild(select)
+      s.appendChild(row)
+    }
+    root.appendChild(s)
+  }
+}
+document.getElementById('save').onclick = async () => {
+  const res = await fetch('/ratings', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(ratings),
+  })
+  document.getElementById('status').textContent = res.ok ? `Saved ${Object.keys(ratings).length} ratings.` : `Failed: ${res.status}`
+}
+load()
+</script>
+</body>
+</html>

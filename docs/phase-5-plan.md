@@ -340,7 +340,7 @@ logging rule).
 ## Step 5.0: vendor spike
 
 **Goal.** Pick one STT and one TTS vendor on evidence, and build a recorded audio set that stays
-useful as a permanent eval.
+useful as a permanent eval. How to run it: [phase-5-spike.md](phase-5-spike.md).
 
 ### Recording set
 
@@ -673,4 +673,34 @@ Each would be its own decision later.
 
 ## Status
 
-Not started. Next step: the spike (5.0). It needs vendor API keys and runs on your machine.
+**5.0 tooling built; the spike itself has not been run.** It needs vendor API keys and a microphone,
+so it runs on your machine: [phase-5-spike.md](phase-5-spike.md).
+
+Built:
+- **Clip manifest** (`evals/cases/voice_spike.jsonl`). 45 clips, chosen from the correction cases
+  by a deterministic rule. A test fails if the rule and the committed file drift apart.
+- **Local pages** to record the clips and to blind-rate voices.
+- **Vendor adapters:** STT for Deepgram, OpenAI and ElevenLabs; TTS for ElevenLabs, Cartesia,
+  OpenAI and Azure.
+- **Scoring:** error preservation, smoothed and lost mistakes, invented words, WER, latency.
+- **The end-to-end corrections comparison** and a markdown report.
+- **Tests:** scoring and adapter request shapes run in CI.
+
+Not verified:
+- **No adapter has been called against a live vendor API** (no keys or network access where it was
+  built). Request shapes come from the vendors' public docs and are checked against a mock
+  transport only. Expect to fix an adapter or two on first contact.
+- **Only checked with fakes:** the CLI ran end to end with fake vendors and a fake model, and the
+  record and rating pages were driven in headless Chromium with a fake microphone.
+
+Deviations from this plan:
+- **The end-to-end step uses today's text-mode correction prompt,** because the voice-mode prompt
+  and filter (decision 8) are the next PR. The vendor *ranking* is still fair, since every vendor
+  is judged with the same prompt. The absolute MVP bar is re-checked once voice mode lands.
+- **Speechmatics and local Whisper have no adapters.** Speechmatics' batch latency isn't
+  comparable, and Whisper is a heavy dependency. Add them if the first results disappoint.
+
+Next:
+1. Run the spike and record the results here.
+2. In parallel, since it needs no vendor: the voice-mode correction eval cases, prompt and filter
+   (build order step 2).

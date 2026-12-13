@@ -13,5 +13,14 @@ class Settings(BaseSettings):
     correction_model: str = "claude-haiku-5-5"
     cors_origins: list[str] = ["http://localhost:5173"]
 
+    # Phase 5 voice spike (evals/voice_spike.py). The app does not use these yet. After the spike,
+    # keep the chosen vendors' keys and remove the rest (docs/phase-5-plan.md, step 5.0).
+    deepgram_api_key: str = ""
+    openai_api_key: str = ""
+    elevenlabs_api_key: str = ""
+    cartesia_api_key: str = ""
+    azure_speech_key: str = ""
+    azure_speech_region: str = ""
+
 
 settings = Settings()

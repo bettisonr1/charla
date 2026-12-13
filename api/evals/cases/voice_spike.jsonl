@@ -1,0 +1,45 @@
+{"id": "e-gender-01", "kind": "error", "script": "Tengo un problema con la coche.", "case_id": "gender-01"}
+{"id": "e-grammar-01", "kind": "error", "script": "Me gusta las manzanas verdes.", "case_id": "grammar-01"}
+{"id": "e-prep-01", "kind": "error", "script": "Voy a la casa de mi abuela en el sábado.", "case_id": "prep-01"}
+{"id": "e-register-01", "kind": "error", "script": "Disculpe, señor, ¿tú puedes decirme dónde está la estación?", "case_id": "register-01"}
+{"id": "e-multi-02", "kind": "error", "script": "Mi hermano es en la casa y tiene mucho hambre porque no come nada ayer.", "case_id": "multi-02"}
+{"id": "e-lv-b2-err-02", "kind": "error", "script": "Dudo que él viene a la reunión.", "case_id": "lv-b2-err-02"}
+{"id": "e-lv-a2-err-01", "kind": "error", "script": "Ayer yo voy al cine con mi amigo.", "case_id": "lv-a2-err-01"}
+{"id": "e-lv-ducha-b2", "kind": "error", "script": "Siempre tomo una ducha antes de desayunar.", "case_id": "lv-ducha-b2"}
+{"id": "e-order-02", "kind": "error", "script": "Me gusta mucho el fútbol jugar con mis amigos.", "case_id": "order-02"}
+{"id": "e-gender-02", "kind": "error", "script": "Mi casa es muy grande y bonito.", "case_id": "gender-02"}
+{"id": "e-grammar-02", "kind": "error", "script": "Yo tiene dos hermanos y una hermana.", "case_id": "grammar-02"}
+{"id": "e-prep-02", "kind": "error", "script": "Estoy pensando a mi familia.", "case_id": "prep-02"}
+{"id": "e-register-02", "kind": "error", "script": "Buenos días, profesora. ¿Cómo estás? Tengo una pregunta sobre la tarea.", "case_id": "register-02"}
+{"id": "e-prep-03", "kind": "error", "script": "Soy casado con una chica de Colombia.", "case_id": "prep-03"}
+{"id": "e-lv-b2-err-04", "kind": "error", "script": "Es importante que tú estudias más.", "case_id": "lv-b2-err-04"}
+{"id": "e-lv-b2-err-01", "kind": "error", "script": "Si ganaría la lotería, compraría una casa.", "case_id": "lv-b2-err-01"}
+{"id": "e-lv-mirar-b2", "kind": "error", "script": "Es una película muy buena para mirar con amigos.", "case_id": "lv-mirar-b2"}
+{"id": "e-order-03", "kind": "error", "script": "Ayer compré muy barato un abrigo.", "case_id": "order-03"}
+{"id": "e-gender-04", "kind": "error", "script": "Quiero comprar un blusa roja.", "case_id": "gender-04"}
+{"id": "e-miss-01", "kind": "error", "script": "Voy a playa con mis amigos.", "case_id": "miss-01"}
+{"id": "e-prep-04", "kind": "error", "script": "Dependo en mi madre para el dinero.", "case_id": "prep-04"}
+{"id": "e-register-03", "kind": "error", "script": "Hola, tío, necesito hablar contigo sobre las notas de mi hijo.", "case_id": "register-03"}
+{"id": "e-ser-estar-01", "kind": "error", "script": "Yo soy muy cansado.", "case_id": "ser-estar-01"}
+{"id": "e-multi-03", "kind": "error", "script": "Quiero que tú me ayudas con la tarea, porque yo soy aburrido.", "case_id": "multi-03"}
+{"id": "e-multi-01", "kind": "error", "script": "Ayer yo voy a la mercado y compro un manzana.", "case_id": "multi-01"}
+{"id": "c-acc-01", "kind": "clean", "script": "Que bueno verte! Hace mucho que no hablamos.", "case_id": "acc-01"}
+{"id": "c-acc-02", "kind": "clean", "script": "Hola! Como te llamas? Yo me llamo Pedro.", "case_id": "acc-02"}
+{"id": "c-acc-06", "kind": "clean", "script": "¿Cual es tu comida favorita? Mi favorita es la pizza.", "case_id": "acc-06"}
+{"id": "c-clean-02", "kind": "clean", "script": "Me llamo Roberto y vivo en Londres desde hace cinco años.", "case_id": "clean-02"}
+{"id": "c-clean-03", "kind": "clean", "script": "Ayer fuimos al cine y vimos una película muy buena.", "case_id": "clean-03"}
+{"id": "c-clean-04", "kind": "clean", "script": "Cuando era pequeño, siempre jugaba al fútbol en el parque con mis primos.", "case_id": "clean-04"}
+{"id": "c-clean-05", "kind": "clean", "script": "Creo que el próximo fin de semana voy a visitar a mis abuelos.", "case_id": "clean-05"}
+{"id": "c-clean-07", "kind": "clean", "script": "Me encantaría que me recomendaras un buen restaurante cerca de aquí.", "case_id": "clean-07"}
+{"id": "c-clean-08", "kind": "clean", "script": "¿Puedes repetir eso más despacio? No entendí la última parte.", "case_id": "clean-08"}
+{"id": "c-ctx-01", "kind": "clean", "script": "Sí, mañana.", "case_id": "ctx-01"}
+{"id": "c-ctx-02", "kind": "clean", "script": "Con mi hermana.", "case_id": "ctx-02"}
+{"id": "c-ctx-03", "kind": "clean", "script": "Estoy en la oficina.", "case_id": "ctx-03"}
+{"id": "c-lv-a2-clean-01", "kind": "clean", "script": "Mi madre cocina muy bien y vivimos en una casa pequeña.", "case_id": "lv-a2-clean-01"}
+{"id": "c-lv-a2-clean-02", "kind": "clean", "script": "Ayer fui al mercado y compré frutas.", "case_id": "lv-a2-clean-02"}
+{"id": "c-lv-a2-clean-04", "kind": "clean", "script": "Me llamo Rob y trabajo en una oficina.", "case_id": "lv-a2-clean-04"}
+{"id": "s-01", "kind": "spontaneous", "prompt": "¿Qué hiciste el fin de semana pasado?"}
+{"id": "s-02", "kind": "spontaneous", "prompt": "Describe tu casa o tu piso. ¿Qué te gusta y qué cambiarías?"}
+{"id": "s-03", "kind": "spontaneous", "prompt": "Cuéntame un viaje que recuerdes bien."}
+{"id": "s-04", "kind": "spontaneous", "prompt": "¿Qué harías si tuvieras un mes libre?"}
+{"id": "s-05", "kind": "spontaneous", "prompt": "Explica a un amigo cómo llegar a tu casa desde la estación."}
