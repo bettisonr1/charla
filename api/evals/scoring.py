@@ -4,6 +4,7 @@ import unicodedata
 from dataclasses import dataclass, field
 
 from app.corrections import normalize
+from app.schemas.conversation import InputMode
 from app.schemas.correction import LocatedCorrection
 from app.schemas.settings import DEFAULT_LEVEL, Level
 
@@ -25,6 +26,7 @@ class Case:
     tags: tuple[str, ...] = ()
     split: str = "dev"
     level: Level = DEFAULT_LEVEL
+    input_mode: InputMode = InputMode.TEXT  # voice: the message is a speech-to-text transcript
 
 
 def parse_case(raw: dict[str, object]) -> Case:
@@ -45,6 +47,7 @@ def parse_case(raw: dict[str, object]) -> Case:
         tags=tuple(raw.get("tags", ())),  # type: ignore[arg-type]
         split=str(raw.get("split", "dev")),
         level=Level(str(raw.get("level", DEFAULT_LEVEL.value))),
+        input_mode=InputMode(str(raw.get("input_mode", InputMode.TEXT.value))),
     )
 
 

@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 from app.llm import get_llm
 from app.main import app
 from app.models import Conversation, Message
+from app.schemas.conversation import InputMode
 from app.schemas.correction import CorrectionReport, StoredCorrections
 from app.schemas.settings import Dialect, LearnerSettings, Level
 from app.store import get_store
@@ -91,7 +92,7 @@ class FakeLLM:
         self.report = CorrectionReport()
         self.correct_error: Exception | None = None
         self.correct_gate: asyncio.Event | None = None  # set to hold corrections back
-        self.correct_calls: list[tuple[str, str | None, Level]] = []
+        self.correct_calls: list[tuple[str, str | None, Level, InputMode]] = []
 
     async def stream_reply(self, system: str, messages: list[MessageParam]) -> AsyncIterator[str]:
         self.calls.append((system, list(messages)))
@@ -101,9 +102,13 @@ class FakeLLM:
             yield chunk
 
     async def correct(
-        self, message: str, context: str | None = None, level: Level = Level.B1
+        self,
+        message: str,
+        context: str | None = None,
+        level: Level = Level.B1,
+        input_mode: InputMode = InputMode.TEXT,
     ) -> CorrectionReport:
-        self.correct_calls.append((message, context, level))
+        self.correct_calls.append((message, context, level, input_mode))
         if self.correct_gate is not None:
             await self.correct_gate.wait()
         if self.correct_error is not None:

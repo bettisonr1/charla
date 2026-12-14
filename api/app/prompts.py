@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from anthropic.types import MessageParam
 
 from app.models import Message
+from app.schemas.conversation import InputMode
 from app.schemas.settings import DEFAULT_DIALECT, DEFAULT_LEVEL, Dialect, Level
 
 # The Anthropic API requires the first message to come from the user. The conversation starts
@@ -139,7 +140,7 @@ def to_api_messages(history: Sequence[Message]) -> list[MessageParam]:
 
 
 _CORRECTION_SYSTEM = """\
-You review one message written by an English-speaking Spanish learner (CEFR {level}) and report real
+You review one message {verb} by an English-speaking Spanish learner (CEFR {level}) and report real
 mistakes. Be a careful tutor, not a pedant. The worst failure is flagging correct Spanish, so when
 in doubt, report nothing.
 
@@ -152,7 +153,7 @@ Report an error only if a native speaker would agree it is wrong. Do NOT report:
 - unusual but valid word order, or valid alternatives to what you would have written;
 - style preferences. Use category "register" only for wrong formality that really causes a problem.
 The text is often a short answer to the previous turn; judge it in that context.
-
+{voice_rules}
 Calibrate to the learner's level, {level}: an error is something a learner at this level should be
 expected to get right. {level_rule} Never report a correct sentence just because a more advanced
 or more native-sounding way to say it exists; at most, put that in "natural_rewrite".
@@ -195,10 +196,31 @@ _LEVEL_RULES: dict[Level, str] = {
 }
 
 
-def build_correction_system_prompt(level: Level = DEFAULT_LEVEL) -> str:
+# Added for spoken messages (docs/phase-5-plan.md, decision 8). The message is a speech-to-text
+# transcript, so anything only the transcriber decided is not the learner's mistake. A filter in
+# app/corrections.py also drops spelling- and accent-only corrections, because prompts are soft.
+_VOICE_RULES = """
+This message was spoken aloud and transcribed automatically. Judge only grammar and word choice,
+which are what the learner actually said. Also do NOT report:
+- accent marks of any kind, even esta/está, si/sí, el/él, tu/tú: the transcriber chose them;
+- punctuation, capital letters or spelling, including words that sound the same (a ver/haber,
+  echo/hecho, b/v, h, ll/y, s/z/c). Never use category "spelling";
+- hesitations and fillers (eh, em, este, pues, bueno), repeated words, or a false start the learner
+  corrected straight away ("yo fue, eh, yo fui": judge only the final version);
+- a sentence that trails off or restarts, as long as what was said is grammatical.
+"""
+
+
+def build_correction_system_prompt(
+    level: Level = DEFAULT_LEVEL, input_mode: InputMode = InputMode.TEXT
+) -> str:
     # str.replace rather than format(): the prompt body contains literal JSON braces.
-    return _CORRECTION_SYSTEM.replace("{level_rule}", _LEVEL_RULES[level]).replace(
-        "{level}", level.value
+    voice = input_mode is InputMode.VOICE
+    return (
+        _CORRECTION_SYSTEM.replace("{verb}", "spoken" if voice else "written")
+        .replace("{voice_rules}", _VOICE_RULES if voice else "")
+        .replace("{level_rule}", _LEVEL_RULES[level])
+        .replace("{level}", level.value)
     )
 
 

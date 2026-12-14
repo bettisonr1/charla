@@ -386,7 +386,9 @@ async def _correct_all(llm: AnthropicLLM, cases: list[Case]) -> list[CaseResult]
     for case in cases:
         started = time.perf_counter()
         try:
-            located = await check_message(llm, case.message, case.context, case.level)
+            located = await check_message(
+                llm, case.message, case.context, case.level, case.input_mode
+            )
         except Exception as exc:  # a failed call counts as a miss, as in evals.corrections
             print(f"  {case.id}: call failed ({type(exc).__name__})")
             results.append(score_case(case, [], 0, time.perf_counter() - started))
@@ -426,8 +428,10 @@ def cmd_corrections(args: argparse.Namespace) -> None:
     heard_m = merge_runs([aggregate(r) for r in heard_runs])
 
     print(f"\n{args.stt} -> {args.model}  (mean of {args.runs} runs)")
-    print("Correction prompt: text mode. The voice-mode prompt and filter (plan, decision 8)")
-    print("are a later step; re-run this once they land.")
+    print(
+        "Typed sentences use the text-mode prompt; transcripts use voice mode (prompt and filter,"
+    )
+    print("plan decision 8), as the app does.")
     print(f"\n{'metric':<22}{'typed':>8}{'heard':>8}{'delta':>8}")
     for name in ("recall", "clean_pass_rate", "false_positive_rate", "fix_accuracy"):
         t, h = typed_m[name]["mean"], heard_m[name]["mean"]
@@ -448,7 +452,7 @@ def cmd_corrections(args: argparse.Namespace) -> None:
             "stt": args.stt,
             "model": args.model,
             "runs": args.runs,
-            "prompt": "text",
+            "prompt": "voice",
             "date": _stamp(),
             "git_sha": _git_sha(),
             "typed": typed_m,
@@ -547,13 +551,14 @@ def cmd_report(_: argparse.Namespace) -> None:
             )
     corrections = _latest("voice-corrections-*.json")
     if corrections:
-        print("\n### Corrections on transcripts (text-mode prompt)\n")
-        print("| STT -> model | Recall typed / heard | False positives typed / heard |")
-        print("|---|---|---|")
+        print("\n### Corrections on transcripts\n")
+        print("| STT -> model | Prompt for transcripts | Recall typed / heard | FP typed / heard |")
+        print("|---|---|---|---|")
         for r in corrections:
             t, h = r["typed"], r["heard"]
             print(
-                f"| {r['label']} | {t['recall']['mean']:.2f} / {h['recall']['mean']:.2f} | "
+                f"| {r['label']} | {r.get('prompt', 'text')} | "
+                f"{t['recall']['mean']:.2f} / {h['recall']['mean']:.2f} | "
                 f"{t['false_positive_rate']['mean']:.2f} / "
                 f"{h['false_positive_rate']['mean']:.2f} |"
             )

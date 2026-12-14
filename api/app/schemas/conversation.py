@@ -1,6 +1,7 @@
 """Request/response shapes for the conversation endpoints and the chat WebSocket."""
 
 from datetime import datetime
+from enum import StrEnum
 from typing import Any, Literal
 from uuid import UUID
 
@@ -11,6 +12,14 @@ from app.schemas.settings import Dialect, Level
 
 MAX_SCENARIO_LENGTH = 500
 MAX_MESSAGE_LENGTH = 2000
+
+
+class InputMode(StrEnum):
+    """How the learner produced a message. A voice message is a speech-to-text transcript, so its
+    punctuation, accents and spelling are the transcriber's, not the learner's."""
+
+    TEXT = "text"
+    VOICE = "voice"
 
 
 class ConversationCreate(BaseModel):

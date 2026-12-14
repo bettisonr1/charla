@@ -10,6 +10,7 @@ from anthropic.types import MessageParam
 
 from app.config import settings
 from app.prompts import build_correction_input, build_correction_system_prompt
+from app.schemas.conversation import InputMode
 from app.schemas.correction import CorrectionReport
 from app.schemas.settings import DEFAULT_LEVEL, Level
 
@@ -29,7 +30,11 @@ class LLM(Protocol):
         ...
 
     async def correct(
-        self, message: str, context: str | None = None, level: Level = DEFAULT_LEVEL
+        self,
+        message: str,
+        context: str | None = None,
+        level: Level = DEFAULT_LEVEL,
+        input_mode: InputMode = InputMode.TEXT,
     ) -> CorrectionReport:
         """Review one learner message. `context` is the agent turn it answers, if any."""
         ...
@@ -67,7 +72,11 @@ class AnthropicLLM:
                 yield text
 
     async def correct(
-        self, message: str, context: str | None = None, level: Level = DEFAULT_LEVEL
+        self,
+        message: str,
+        context: str | None = None,
+        level: Level = DEFAULT_LEVEL,
+        input_mode: InputMode = InputMode.TEXT,
     ) -> CorrectionReport:
         client = self._get_client()
         log.info(
@@ -75,11 +84,12 @@ class AnthropicLLM:
             model=settings.correction_model,
             message_length=len(message),
             level=level.value,
+            input_mode=input_mode.value,
         )
         response = await client.messages.create(
             model=settings.correction_model,
             max_tokens=CORRECTION_MAX_TOKENS,
-            system=build_correction_system_prompt(level),
+            system=build_correction_system_prompt(level, input_mode),
             messages=[{"role": "user", "content": build_correction_input(message, context)}],
         )
         text = "".join(block.text for block in response.content if block.type == "text")
