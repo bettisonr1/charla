@@ -79,6 +79,7 @@ and the summary matches what was flagged.
 ## Phase 5: Voice in and out
 
 **Goal:** speak to the agent and hear it answer, with latency that feels like talking.
+Full plan, with a vendor spike, MVP and follow-up steps 5.2–5.5: [phase-5-plan.md](phase-5-plan.md).
 
 - Anthropic has no speech models, so this needs third-party speech-to-text and text-to-speech.
   Pick vendors in a short spike (see open questions); keep them behind small interfaces in
