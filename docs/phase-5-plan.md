@@ -407,6 +407,45 @@ Results and the choice go into a "Spike results" section in this file.
 **Done when** both vendors are chosen with the numbers written down, and `audio_cases.jsonl`
 exists.
 
+## Spike results (first pass: OpenAI only)
+
+Recorded by the learner: 45 clips from `cases/voice_spike.jsonl`, holding **30 mistakes** across
+25 error sentences, plus 15 clean sentences. With samples this small, a difference of about 0.03
+is one clip: read anything closer than that as a tie.
+
+| STT model | Mistakes kept | Smoothed (fixed by STT) | Invented on clean | WER | p50 | p90 |
+|---|---|---|---|---|---|---|
+| gpt-4o-mini-transcribe + verbatim prompt | 27/30 (0.90) | 1 | 0/15 | 0.022 | 0.40 s | 0.59 s |
+| gpt-4o-transcribe + verbatim prompt | 27/30 (0.90) | 1 | 1/15 | 0.022 | 0.86 s | 1.57 s |
+| gpt-4o-mini-transcribe | 26/30 (0.87) | 2 | 0/15 | 0.028 | 0.42 s | 0.58 s |
+| gpt-4o-transcribe | 21/30 (0.70) | 3 | 0/15 | 0.092 | 0.73 s | 1.23 s |
+
+Corrections on transcripts (gpt-4o-transcribe + verbatim, Haiku, **text-mode prompt**, before
+voice mode existed): recall 0.79 typed vs 0.71 heard; false positives 0.01 typed vs 0.10 heard.
+
+TTS: gpt-4o-mini-tts, voice `coral`, Spain accent by instruction: time to first byte p50 0.53 s,
+p90 0.79 s. Not yet rated against other voices.
+
+What this showed:
+1. **Smoothing is real.** Without the prompt, the flagship STT kept only 21 of 30 mistakes and
+   fixed 3 of them into correct Spanish.
+2. **The verbatim prompt works** (decision 6): 21 → 27 kept on the same model, WER 9% → 2%. The mini
+   model was already literal, so the prompt gained it one clip (a tie).
+3. **The corrector handles transcripts.** The recall drop (0.08) is about what losing 3 of 30
+   mistakes in transcription predicts (0.79 × 0.10). When a mistake survives transcription, Claude
+   catches it as well as when typed.
+4. **False positives were the open problem:** +0.09 against a bar of +0.05, measured before the
+   voice-mode prompt and filter (decision 8) existed. They are built now. Re-run the corrections
+   step to see whether they close the gap.
+
+**Decision (first pass):**
+- **STT:** `gpt-4o-mini-transcribe` with the verbatim prompt. It tied for most mistakes kept,
+  invented nothing on clean speech, and ran at twice the speed of the flagship model.
+- **TTS:** `gpt-4o-mini-tts`, the only voice tested.
+- **Why ship it now:** a second vendor comes later, behind the same interfaces (decision 2).
+- **Before committing to it for 5.2 and Phase 6,** check whether OpenAI supports the verbatim
+  prompt in *streaming* transcription and word timestamps for this model.
+
 ## Step 5.1: MVP
 
 ### Data model
@@ -673,34 +712,73 @@ Each would be its own decision later.
 
 ## Status
 
-**5.0 tooling built; the spike itself has not been run.** It needs vendor API keys and a microphone,
-so it runs on your machine: [phase-5-spike.md](phase-5-spike.md).
+**5.0 run (OpenAI only). 5.1 built on OpenAI; not yet used with real keys or on a real phone.**
 
-Built:
-- **Clip manifest** (`evals/cases/voice_spike.jsonl`). 45 clips, chosen from the correction cases
-  by a deterministic rule. A test fails if the rule and the committed file drift apart.
-- **Local pages** to record the clips and to blind-rate voices.
-- **Vendor adapters:** STT for Deepgram, OpenAI and ElevenLabs; TTS for ElevenLabs, Cartesia,
-  OpenAI and Azure.
-- **Scoring:** error preservation, smoothed and lost mistakes, invented words, WER, latency.
-- **The end-to-end corrections comparison** and a markdown report.
-- **Tests:** scoring and adapter request shapes run in CI.
+Built in 5.1:
+- **Voice-mode corrections** (decision 8):
+  - a transcript section in the correction prompt; the text-mode prompt is byte-for-byte unchanged
+  - a filter in `app/corrections.py` that drops spelling- and accent-only corrections
+  - 16 `input_mode: "voice"` eval cases, with the eval reporting voice cases as their own group
+  - the spike's `corrections` step now uses voice mode for transcripts, as the app does
+- **Data:** `messages.input_mode` and `messages.audio_ms` (migration `8e3f6a2c91b4`). Run up, down
+  and up again against a real Postgres, along with the earlier migrations.
+- **`app/voice/`:**
+  - `Transcriber` and `Synthesizer` interfaces, with OpenAI and fake implementations (`STT_PROVIDER`
+    and `TTS_PROVIDER`, `"openai"` or `"fake"`)
+  - the sentence splitter
+  - the per-reply `Speaker`
+  - one long-lived HTTP client
+- **`POST /voice/transcribe`.** On the chat socket: `input_mode` and `audio_ms` on messages,
+  `?speech=1` and the `speech` frame, ordered `audio` frames, stopping a reply's audio before the
+  next message is acknowledged (decision 11), the `timing` frame, and stage latency logs.
+- **Web:**
+  - a hold-to-talk mic that replaces Send while the box is empty
+  - a recording indicator and a transcribing placeholder
+  - a "spoken" tag on voice messages
+  - a per-device speaker toggle
+  - gapless Web Audio playback, unlocked by the first tap
+  - dropping the interrupted reply's audio
+  - the release-to-first-sound timing report
+  - `npm run dev:https` for testing on a phone
+- **Tests:**
+  - API: 128 (splitter edge cases, transcribe errors, the speech protocol including interruption
+    ordering, OpenAI request shapes against a mock transport)
+  - web: 44, including the mic, playback, muting, timing and toggle
+
+Verified end to end with fakes: real API, real Postgres, real Vite app and headless Chromium with a
+fake microphone. A real WebM recording was uploaded, saved as a voice message with its length; a
+planted spelling-only correction was dropped while a real one was flagged; three reply sentences
+played back to back; and the browser's timing report reached the server log.
 
 Not verified:
-- **No adapter has been called against a live vendor API** (no keys or network access where it was
-  built). Request shapes come from the vendors' public docs and are checked against a mock
-  transport only. Expect to fix an adapter or two on first contact.
-- **Only checked with fakes:** the CLI ran end to end with fake vendors and a fake model, and the
-  record and rating pages were driven in headless Chromium with a fake microphone.
+- **No real OpenAI call from the app.** There are no keys or network access where it was built.
+  The request shapes match the spike adapters that worked on your machine, and are tested against
+  a mock.
+- **No real phone yet.** iOS Safari (AAC recording, audio unlock) is the most likely source of
+  bugs. Use `npm run dev:https`.
+- **No real-model eval run:**
+  - the voice eval cases have not been run against a real model
+  - the spike's `corrections` step has not been re-run with voice mode
+  - so whether the false-positive gap closes is not yet known
+- **Latency against the 2.5 s target is unmeasured.** The `evals/voice_latency.py` replay script
+  (decision 14) is not built. The server logs (`voice_transcribed`, `reply_first_token`,
+  `speech_first_audio`) and the client's `voice_timing` give the numbers per real turn meanwhile.
 
 Deviations from this plan:
-- **The end-to-end step uses today's text-mode correction prompt,** because the voice-mode prompt
-  and filter (decision 8) are the next PR. The vendor *ranking* is still fair, since every vendor
-  is judged with the same prompt. The absolute MVP bar is re-checked once voice mode lands.
-- **Speechmatics and local Whisper have no adapters.** Speechmatics' batch latency isn't
-  comparable, and Whisper is a heavy dependency. Add them if the first results disappoint.
+- **`Synthesizer.synthesize` returns a whole sentence's audio,** not a stream of bytes. Streaming
+  within a sentence is a 5.2 latency lever.
+- **No "that's not what I said" button yet.** The spike's clean-speech invented-word rate was 0
+  for the chosen model, which is the case where the plan leaves it to 5.2.
+- **Splitter rule added during testing:** an end mark followed by a lower-case word doesn't end
+  the sentence («¡ya voy!» y se fue).
 
 Next:
-1. Run the spike and record the results here.
-2. In parallel, since it needs no vendor: the voice-mode correction eval cases, prompt and filter
-   (build order step 2).
+1. **Try it with real keys:**
+   - `uv run alembic upgrade head`
+   - set `OPENAI_API_KEY`
+   - `npm run dev:https`
+   - talk to it on your phone
+2. **Re-run the correction evals with voice mode:**
+   - `python -m evals.voice_spike corrections --stt openai-gpt-4o-mini-transcribe-verbatim`
+   - `python -m evals.corrections --split dev` (voice cases are reported as their own group)
+3. **Another TTS voice and the blind rating,** then a second STT vendor, as planned.

@@ -301,7 +301,7 @@ export default function Chat({ conversationId }: { conversationId: string }) {
             <input
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
-              placeholder={showMic ? 'Escribe o mantén pulsado para hablar…' : 'Escribe en español…'}
+              placeholder={showMic ? 'Escribe, o mantén el micro…' : 'Escribe en español…'}
               aria-label="Your message"
               autoComplete="off"
               lang="es"
