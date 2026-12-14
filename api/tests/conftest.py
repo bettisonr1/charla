@@ -14,6 +14,8 @@ from app.schemas.conversation import InputMode
 from app.schemas.correction import CorrectionReport, StoredCorrections
 from app.schemas.settings import Dialect, LearnerSettings, Level
 from app.store import get_store
+from app.voice.fake import FakeSynthesizer, FakeTranscriber
+from app.voice.providers import get_synthesizer, get_transcriber
 
 
 class FakeStore:
@@ -59,12 +61,21 @@ class FakeStore:
     async def list_messages(self, conversation_id: UUID) -> list[Message]:
         return [m for m in self.messages if m.conversation_id == conversation_id]
 
-    async def add_message(self, conversation_id: UUID, role: str, content: str) -> Message:
+    async def add_message(
+        self,
+        conversation_id: UUID,
+        role: str,
+        content: str,
+        input_mode: InputMode = InputMode.TEXT,
+        audio_ms: int | None = None,
+    ) -> Message:
         message = Message(
             id=uuid4(),
             conversation_id=conversation_id,
             role=role,
             content=content,
+            input_mode=input_mode.value,
+            audio_ms=audio_ms,
             created_at=datetime.now(UTC),
         )
         self.messages.append(message)
@@ -127,8 +138,26 @@ def llm() -> FakeLLM:
 
 
 @pytest.fixture
-def client(store: FakeStore, llm: FakeLLM) -> Iterator[TestClient]:
+def synthesizer() -> FakeSynthesizer:
+    return FakeSynthesizer()
+
+
+@pytest.fixture
+def transcriber() -> FakeTranscriber:
+    return FakeTranscriber()
+
+
+@pytest.fixture
+def client(
+    store: FakeStore,
+    llm: FakeLLM,
+    synthesizer: FakeSynthesizer,
+    transcriber: FakeTranscriber,
+) -> Iterator[TestClient]:
+    # Speech providers are always faked: no test may reach a real vendor.
     app.dependency_overrides[get_store] = lambda: store
     app.dependency_overrides[get_llm] = lambda: llm
+    app.dependency_overrides[get_synthesizer] = lambda: synthesizer
+    app.dependency_overrides[get_transcriber] = lambda: transcriber
     yield TestClient(app)
     app.dependency_overrides.clear()

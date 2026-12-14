@@ -13,10 +13,20 @@ class Settings(BaseSettings):
     correction_model: str = "claude-haiku-5-5"
     cors_origins: list[str] = ["http://localhost:5173"]
 
-    # Phase 5 voice spike (evals/voice_spike.py). The app does not use these yet. After the spike,
-    # keep the chosen vendors' keys and remove the rest (docs/phase-5-plan.md, step 5.0).
-    deepgram_api_key: str = ""
+    # Voice (docs/phase-5-plan.md). "openai" calls OpenAI with openai_api_key; "fake" needs no key
+    # and returns a canned transcript and a short tone, for local development and tests.
+    stt_provider: str = "openai"
+    tts_provider: str = "openai"
+    # Chosen in the spike: the mini model with a verbatim prompt kept learners' mistakes best and
+    # was fastest (docs/phase-5-plan.md, "Spike results").
+    stt_model: str = "gpt-4o-mini-transcribe"
+    tts_model: str = "gpt-4o-mini-tts"
+    tts_voice: str = "coral"
+    max_clip_bytes: int = 2_000_000
     openai_api_key: str = ""
+
+    # Spike-only keys (evals/voice_spike.py), for comparing other vendors later.
+    deepgram_api_key: str = ""
     elevenlabs_api_key: str = ""
     cartesia_api_key: str = ""
     azure_speech_key: str = ""

@@ -4,7 +4,7 @@ from datetime import datetime
 from typing import Any
 from uuid import UUID, uuid4
 
-from sqlalchemy import CheckConstraint, DateTime, ForeignKey, SmallInteger, Text, func
+from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Integer, SmallInteger, Text, func
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -35,6 +35,12 @@ class Message(Base):
     )
     role: Mapped[str] = mapped_column(Text)  # "user" | "assistant"
     content: Mapped[str] = mapped_column(Text)
+    # "text" or "voice" (app.schemas.conversation.InputMode). A voice message's content is a
+    # speech-to-text transcript; corrections and the dashboard treat it differently.
+    input_mode: Mapped[str] = mapped_column(Text, default="text", server_default="text")
+    # Length of the recording, for voice messages. The audio itself is never stored (decision 12),
+    # so this is the only way to compute speaking pace later.
+    audio_ms: Mapped[int | None] = mapped_column(Integer)
     # Structured corrections for a user message (see app.schemas.correction.CorrectionReport).
     corrections: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

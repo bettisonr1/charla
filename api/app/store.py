@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.db import SessionLocal, get_session
 from app.models import Conversation, LearnerSettingsRow, Message
+from app.schemas.conversation import InputMode
 from app.schemas.correction import StoredCorrections
 from app.schemas.settings import LearnerSettings
 
@@ -43,7 +44,14 @@ class Store(Protocol):
         """Oldest first."""
         ...
 
-    async def add_message(self, conversation_id: UUID, role: str, content: str) -> Message: ...
+    async def add_message(
+        self,
+        conversation_id: UUID,
+        role: str,
+        content: str,
+        input_mode: InputMode = InputMode.TEXT,
+        audio_ms: int | None = None,
+    ) -> Message: ...
 
     async def save_corrections(self, message_id: UUID, corrections: StoredCorrections) -> None:
         """Write a message's corrections. Safe to call from a background task: it must not share
@@ -125,8 +133,21 @@ class SqlStore:
         )
         return list(result)
 
-    async def add_message(self, conversation_id: UUID, role: str, content: str) -> Message:
-        message = Message(conversation_id=conversation_id, role=role, content=content)
+    async def add_message(
+        self,
+        conversation_id: UUID,
+        role: str,
+        content: str,
+        input_mode: InputMode = InputMode.TEXT,
+        audio_ms: int | None = None,
+    ) -> Message:
+        message = Message(
+            conversation_id=conversation_id,
+            role=role,
+            content=content,
+            input_mode=input_mode.value,
+            audio_ms=audio_ms,
+        )
         self._session.add(message)
         await self._session.commit()
         await self._session.refresh(message)
