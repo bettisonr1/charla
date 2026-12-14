@@ -264,6 +264,7 @@ button:disabled {
 
 .chat-input {
   display: flex;
+  align-items: center;
   gap: 0.5rem;
   padding: 0.5rem 1rem calc(0.5rem + env(safe-area-inset-bottom, 0px));
   border-top: 1px solid var(--border);
@@ -272,6 +273,100 @@ button:disabled {
 .chat-input input {
   flex: 1;
   min-width: 0;
+}
+
+/* voice */
+.icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: none;
+  color: inherit;
+  opacity: 0.55;
+  cursor: pointer;
+}
+
+.icon-button[aria-pressed='true'] {
+  opacity: 1;
+  color: var(--user-bg);
+}
+
+.mic-button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 3rem;
+  height: 3rem;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: var(--user-bg);
+  color: white;
+  cursor: pointer;
+  touch-action: none; /* a held press must not scroll or zoom */
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none; /* no iOS long-press menu */
+}
+
+.mic-button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.mic-button.recording {
+  background: #d33;
+  animation: mic-pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes mic-pulse {
+  50% {
+    box-shadow: 0 0 0 0.6rem rgb(221 51 51 / 0.2);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mic-button.recording {
+    animation: none;
+  }
+}
+
+.recording-indicator {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.recording-dot {
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 50%;
+  background: #d33;
+}
+
+.voice-tag {
+  display: inline-flex;
+  vertical-align: -0.2em;
+  margin-right: 0.3rem;
+  opacity: 0.75;
+}
+
+.voice-tag svg {
+  width: 1em;
+  height: 1em;
+}
+
+.bubble.pending {
+  opacity: 0.6;
 }
 
 /* corrections */

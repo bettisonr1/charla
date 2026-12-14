@@ -22,10 +22,14 @@ export interface Correction {
   end: number
 }
 
+export type InputMode = 'text' | 'voice'
+
 export interface Message {
   id: string
   role: Role
   content: string
+  /** 'voice': the content is a speech-to-text transcript of what the learner said. */
+  input_mode?: InputMode
   /** undefined/null: not checked (yet) or the check failed. []: checked and clean. */
   corrections?: Correction[] | null
   created_at: string
@@ -68,6 +72,10 @@ export type ServerEvent =
   | { type: 'token'; text: string }
   | { type: 'message_done'; id: string; content: string }
   | { type: 'error'; detail: string }
+  /** One spoken sentence of the reply, in order. May arrive after message_done. */
+  | { type: 'audio'; seq: number; mime: string; data: string }
+  | { type: 'audio_done' }
+  | { type: 'audio_unavailable' }
 
 /** Close code the server uses when the conversation does not exist. */
 export const CLOSE_NOT_FOUND = 4404
@@ -208,7 +216,33 @@ export const CATEGORY_LABELS: Record<ErrorCategory, string> = {
   spelling: 'Spelling',
 }
 
-export function chatSocketUrl(id: string): string {
+export function chatSocketUrl(id: string, speech = false): string {
   const scheme = window.location.protocol === 'https:' ? 'wss' : 'ws'
-  return `${scheme}://${window.location.host}/api/conversations/${id}/ws`
+  const query = speech ? '?speech=1' : ''
+  return `${scheme}://${window.location.host}/api/conversations/${id}/ws${query}`
+}
+
+/** Turn a recorded clip into text. Throws with a message fit to show the learner. */
+export async function transcribe(audio: Blob): Promise<string> {
+  const body = new FormData()
+  body.append('audio', audio, 'clip')
+  let response: Response
+  try {
+    response = await fetch('/api/voice/transcribe', { method: 'POST', body })
+  } catch {
+    throw new Error("Couldn't reach the server. Try again or type instead.")
+  }
+  if (!response.ok) {
+    if (response.status === 422) throw new Error("Didn't catch that. Try again.")
+    if (response.status === 413) throw new Error('That was too long. Try a shorter message.')
+    let detail = 'Speech recognition failed. Try again or type instead.'
+    try {
+      const json = (await response.json()) as { detail?: string }
+      if (json.detail) detail = json.detail
+    } catch {
+      // keep the generic message
+    }
+    throw new Error(detail)
+  }
+  return ((await response.json()) as { text: string }).text
 }
