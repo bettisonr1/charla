@@ -19,6 +19,7 @@ from app.config import settings
 from app.corrections import check_message
 from app.llm import AnthropicLLM
 from app.prompts import build_correction_system_prompt
+from app.schemas.conversation import InputMode
 from app.schemas.settings import Level
 from evals.scoring import (
     Case,
@@ -55,7 +56,9 @@ async def run_once(llm: AnthropicLLM, cases: list[Case]) -> list[CaseResult]:
     for case in cases:  # sequential, so rate limiting does not skew latency
         started = time.perf_counter()
         try:
-            located = await check_message(llm, case.message, case.context, case.level)
+            located = await check_message(
+                llm, case.message, case.context, case.level, case.input_mode
+            )
         except Exception as exc:  # a failed call counts as a miss, not a crash
             print(f"  {case.id}: call failed ({type(exc).__name__})")
             results.append(score_case(case, [], 0, time.perf_counter() - started))
@@ -117,6 +120,20 @@ def main() -> None:
                 f"{m.false_positive_rate:>9.3f}"
             )
 
+    modes = sorted({c.input_mode for c in cases}, key=list(InputMode).index)
+    if len(modes) > 1:
+        by_id_mode = {c.id: c.input_mode for c in cases}
+        print(
+            f"\n{'input':<7}{'cases':>7}{'recall':>9}{'clean pass':>12}{'fp rate':>9}  (last run)"
+        )
+        for mode in modes:
+            subset = [r for r in per_run[-1] if by_id_mode[r.case_id] == mode]
+            m = aggregate(subset)
+            print(
+                f"{mode.value:<7}{len(subset):>7}{m.recall:>9.3f}{m.clean_pass_rate:>12.3f}"
+                f"{m.false_positive_rate:>9.3f}"
+            )
+
     failing = sorted(c for c, ok in verdicts.items() if not ok)
     print(f"\ncases passing every run: {len(verdicts) - len(failing)}/{len(verdicts)}")
     if failing:
@@ -139,7 +156,11 @@ def main() -> None:
                 "date": stamp,
                 "git_sha": _git_sha(),
                 "prompt_hash": hashlib.sha256(
-                    "\n".join(build_correction_system_prompt(lv) for lv in Level).encode()
+                    "\n".join(
+                        build_correction_system_prompt(lv, mode)
+                        for lv in Level
+                        for mode in InputMode
+                    ).encode()
                 ).hexdigest()[:12],
                 "metrics": summary,
                 "failing_cases": failing,

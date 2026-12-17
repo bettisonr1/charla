@@ -15,6 +15,8 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Any
 
+from app.schemas.conversation import InputMode
+from app.speech_text import fold_with_map, speech_fold
 from evals.scoring import Case, Expected
 
 # Hesitation sounds that verbatim STT may emit. Removed before comparing a transcript with its
@@ -24,47 +26,6 @@ FILLERS = frozenset({"eh", "ehm", "em", "emm", "mm", "mmm", "hm", "hmm", "ah", "
 
 
 # --- Folding: compare speech, not spelling -----------------------------------------------------
-
-
-def _fold_char(char: str) -> str:
-    """One character, folded for speech comparison. Always 0 or 1 characters long, so offsets
-    in the folded text map back to the original text."""
-    lower = char.lower()
-    if len(lower) != 1:  # e.g. "İ"; never in Spanish, but keep the 1:1 mapping
-        lower = char
-    if lower == "ñ":  # a different letter, not an accented n: "año" is not "ano"
-        return lower
-    category = unicodedata.category(lower)
-    if category.startswith("P") or category.startswith("S"):  # ¿ ¡ , . « » - etc.
-        return " "
-    if lower.isspace():
-        return " "
-    return unicodedata.normalize("NFD", lower)[0]  # á -> a, ü -> u
-
-
-def fold_with_map(text: str) -> tuple[str, list[int]]:
-    """Fold `text` for speech comparison, returning the folded text and, for each folded
-    character, its index in the NFC-normalised original. Whitespace runs collapse to one space
-    and the result is stripped."""
-    nfc = unicodedata.normalize("NFC", text)
-    chars: list[str] = []
-    index: list[int] = []
-    for i, char in enumerate(nfc):
-        folded = _fold_char(char)
-        if folded == " ":
-            if not chars or chars[-1] == " ":
-                continue
-        chars.append(folded)
-        index.append(i)
-    while chars and chars[-1] == " ":
-        chars.pop()
-        index.pop()
-    return "".join(chars), index
-
-
-def speech_fold(text: str) -> str:
-    """Case, punctuation and accent marks removed; ñ kept; whitespace collapsed."""
-    return fold_with_map(text)[0]
 
 
 def words(text: str, drop_fillers: bool = False) -> list[str]:
@@ -181,7 +142,11 @@ def select_clips(cases: Iterable[Case], n_error: int = 25, n_clean: int = 15) ->
     round-robin across categories so every category is covered before any repeats. Deterministic:
     the same cases always give the same manifest.
     """
-    dev = sorted((c for c in cases if c.split == "dev"), key=lambda c: c.id)
+    # Typed cases only: voice cases are transcripts already, not scripts to read aloud.
+    dev = sorted(
+        (c for c in cases if c.split == "dev" and c.input_mode is InputMode.TEXT),
+        key=lambda c: c.id,
+    )
     by_category: dict[str, list[Case]] = {}
     for case in dev:
         if case.expected and all(audible(e) for e in case.expected):
@@ -322,4 +287,5 @@ def transcript_case(case: Case, transcript: str) -> Case:
         tags=case.tags,
         split=case.split,
         level=case.level,
+        input_mode=InputMode.VOICE,
     )

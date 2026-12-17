@@ -1,7 +1,8 @@
 """Request/response shapes for the conversation endpoints and the chat WebSocket."""
 
 from datetime import datetime
-from typing import Any, Literal
+from enum import StrEnum
+from typing import Annotated, Any, Literal
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -11,6 +12,14 @@ from app.schemas.settings import Dialect, Level
 
 MAX_SCENARIO_LENGTH = 500
 MAX_MESSAGE_LENGTH = 2000
+
+
+class InputMode(StrEnum):
+    """How the learner produced a message. A voice message is a speech-to-text transcript, so its
+    punctuation, accents and spelling are the transcriber's, not the learner's."""
+
+    TEXT = "text"
+    VOICE = "voice"
 
 
 class ConversationCreate(BaseModel):
@@ -23,6 +32,7 @@ class MessageOut(BaseModel):
     id: UUID
     role: Literal["user", "assistant"]
     content: str
+    input_mode: InputMode = InputMode.TEXT
     # None: not checked, or the check failed. []: checked and clean.
     corrections: list[LocatedCorrection] | None = None
     created_at: datetime
@@ -51,11 +61,34 @@ class ConversationDetail(ConversationOut):
     messages: list[MessageOut]
 
 
+MAX_AUDIO_MS = 10 * 60 * 1000
+
+
 class ClientMessage(BaseModel):
-    """A frame the browser sends over the chat WebSocket."""
+    """A learner message sent over the chat WebSocket. A spoken one carries its transcript as
+    `content`; transcription happens before, at POST /voice/transcribe (decision 3)."""
 
     type: Literal["message"]
     content: str = Field(min_length=1, max_length=MAX_MESSAGE_LENGTH)
+    input_mode: InputMode = InputMode.TEXT
+    audio_ms: int | None = Field(default=None, ge=0, le=MAX_AUDIO_MS)
+
+
+class SpeechToggle(BaseModel):
+    """Turn spoken replies on or off for this connection (decision 10)."""
+
+    type: Literal["speech"]
+    enabled: bool
+
+
+class TimingReport(BaseModel):
+    """The client's measurement of the whole wait: mic released to first reply audio playing."""
+
+    type: Literal["timing"]
+    release_to_audio_ms: int = Field(ge=0, le=120_000)
+
+
+ClientFrame = Annotated[ClientMessage | SpeechToggle | TimingReport, Field(discriminator="type")]
 
 
 class SummaryExample(BaseModel):

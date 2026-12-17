@@ -2,27 +2,41 @@
 
 WebSocket protocol (JSON text frames):
 
-  client -> server   {"type": "message", "content": "<the learner's text>"}
+  client -> server   {"type": "message", "content": "<the learner's text>",
+                      "input_mode": "text" | "voice", "audio_ms": <recording length, voice only>}
+                     {"type": "speech", "enabled": true | false}
+                     {"type": "timing", "release_to_audio_ms": <mic release to first audio>}
   server -> client   {"type": "user_message_saved", "id": "<message id>"}
                      {"type": "corrections", "message_id": "<id>", "corrections": [<located>]}
                      {"type": "token", "text": "<next chunk of the agent's reply>"}
                      {"type": "message_done", "id": "<message id>", "content": "<full reply>"}
                      {"type": "error", "detail": "<what went wrong>"}
+                     {"type": "audio", "seq": <n>, "mime": "<type>", "data": "<base64>"}
+                     {"type": "audio_done"}
+                     {"type": "audio_unavailable"}
 
 On connect, the server replies first if the agent has not spoken yet (a new conversation) or if
 the last stored message is the learner's and has no reply (an interrupted turn), unless the
 conversation has ended. Corrections arrive whenever the separate correction call finishes, never
 blocking the reply; a failed correction call sends nothing. After the conversation is ended, every
 message gets an error event. Closing code 4404 means the conversation does not exist.
+
+Voice (docs/phase-5-plan.md): a spoken message arrives as text, transcribed beforehand by
+POST /voice/transcribe, tagged input_mode "voice". With `?speech=1` on the URL, or after a
+"speech" frame turns it on, each reply is also spoken: "audio" frames carry one sentence each, in
+seq order, and may keep arriving after message_done; "audio_done" ends them. A new learner message
+stops the previous reply's audio before user_message_saved is sent, so every audio frame after
+that ack belongs to the new reply.
 """
 
 import json
+from time import perf_counter
 from typing import Annotated, Any
 from uuid import UUID
 
 import structlog
 from fastapi import APIRouter, Depends, HTTPException, WebSocket, WebSocketDisconnect
-from pydantic import ValidationError
+from pydantic import TypeAdapter, ValidationError
 
 from app import pending
 from app.corrections import check_message, normalize
@@ -30,17 +44,23 @@ from app.llm import LLM, LLMUnavailableError, get_llm
 from app.models import Conversation
 from app.prompts import build_system_prompt, to_api_messages
 from app.schemas.conversation import (
-    ClientMessage,
+    ClientFrame,
     ConversationCreate,
     ConversationDetail,
     ConversationOut,
     ConversationSummary,
+    InputMode,
     MessageOut,
+    SpeechToggle,
+    TimingReport,
 )
 from app.schemas.correction import StoredCorrections
 from app.schemas.settings import Dialect, Level
 from app.store import Store, get_store
 from app.summary import build_summary
+from app.voice.base import Synthesizer
+from app.voice.providers import get_synthesizer
+from app.voice.speaker import ClientGoneError, Speaker
 
 log = structlog.get_logger()
 
@@ -48,6 +68,9 @@ router = APIRouter(prefix="/conversations", tags=["conversations"])
 
 StoreDep = Annotated[Store, Depends(get_store)]
 LLMDep = Annotated[LLM, Depends(get_llm)]
+SynthesizerDep = Annotated[Synthesizer, Depends(get_synthesizer)]
+
+_frames: TypeAdapter[ClientFrame] = TypeAdapter(ClientFrame)
 
 CLOSE_NOT_FOUND = 4404
 # How long ending a conversation waits for corrections still in flight before summarising.
@@ -120,29 +143,78 @@ async def _send(ws: WebSocket, event: dict[str, Any]) -> None:
         raise WebSocketDisconnect() from exc
 
 
-async def _reply(ws: WebSocket, store: Store, llm: LLM, conversation: Conversation) -> None:
-    """Stream the agent's next reply to the client, then save it."""
+class _Connection:
+    """Per-socket voice state: whether replies are spoken, and the reply being spoken now."""
+
+    def __init__(self, ws: WebSocket, synthesizer: Synthesizer, speech: bool) -> None:
+        self.ws = ws
+        self.synthesizer = synthesizer
+        self.speech = speech
+        self.speaker: Speaker | None = None
+
+    async def send_audio(self, event: dict[str, Any]) -> None:
+        try:
+            await _send(self.ws, event)
+        except WebSocketDisconnect as exc:
+            raise ClientGoneError() from exc
+
+    async def stop_speaking(self) -> None:
+        if self.speaker is not None:
+            await self.speaker.stop()
+            self.speaker = None
+
+
+async def _reply(
+    conn: _Connection, store: Store, llm: LLM, conversation: Conversation, started: float
+) -> None:
+    """Stream the agent's next reply to the client, then save it. Spoken too, if speech is on.
+
+    `started` is when the turn began (the learner's message arrived), for latency logs.
+    """
+    ws = conn.ws
     history = await store.list_messages(conversation.id)
     system = build_system_prompt(
         conversation.scenario, Level(conversation.level), Dialect(conversation.dialect)
     )
+    await conn.stop_speaking()
+    speaker = None
+    if conn.speech:
+        speaker = Speaker(
+            conn.send_audio,
+            conn.synthesizer,
+            Dialect(conversation.dialect),
+            conversation.id,
+            started,
+        )
+        conn.speaker = speaker
     parts: list[str] = []
     try:
         async for chunk in llm.stream_reply(system, to_api_messages(history)):
+            if not parts:
+                log.info(
+                    "reply_first_token",
+                    conversation_id=str(conversation.id),
+                    ms=round((perf_counter() - started) * 1000),
+                )
             parts.append(chunk)
+            if speaker is not None:
+                speaker.feed(chunk)
             await _send(ws, {"type": "token", "text": chunk})
     except WebSocketDisconnect:
         raise
     except LLMUnavailableError as exc:
+        await conn.stop_speaking()
         await _send(ws, {"type": "error", "detail": str(exc)})
         return
     except Exception:
+        await conn.stop_speaking()
         log.exception("reply_failed", conversation_id=str(conversation.id))
         await _send(ws, {"type": "error", "detail": "The agent couldn't reply. Try again."})
         return
 
     text = "".join(parts)
     if not text.strip():
+        await conn.stop_speaking()
         log.warning("reply_empty", conversation_id=str(conversation.id))
         await _send(ws, {"type": "error", "detail": "The agent sent an empty reply. Try again."})
         return
@@ -150,9 +222,12 @@ async def _reply(ws: WebSocket, store: Store, llm: LLM, conversation: Conversati
     # Another connection may have answered this turn while we were streaming (for example,
     # a page reload mid-reply). Keep the first reply and drop ours.
     if len(await store.list_messages(conversation.id)) != len(history):
+        await conn.stop_speaking()
         log.warning("reply_discarded_stale", conversation_id=str(conversation.id))
         return
 
+    if speaker is not None:
+        speaker.finish()  # speaks the last sentence; audio may still be arriving after this
     message = await store.add_message(conversation.id, "assistant", text)
     log.info("reply_sent", conversation_id=str(conversation.id), reply_length=len(text))
     await _send(ws, {"type": "message_done", "id": str(message.id), "content": text})
@@ -166,13 +241,14 @@ async def _correct(
     content: str,
     context: str | None,
     level: Level,
+    input_mode: InputMode = InputMode.TEXT,
 ) -> None:
     """Check one learner message in the background. Never raises and never sends `error`.
 
     It outlives a closed socket on purpose: the result is still saved, and shows on reload.
     """
     try:
-        located = await check_message(llm, content, context, level)
+        located = await check_message(llm, content, context, level, input_mode)
         stored = StoredCorrections(corrections=located.corrections)
         await store.save_corrections(message_id, stored)
     except Exception:
@@ -198,27 +274,49 @@ async def _correct(
 
 
 @router.websocket("/{conversation_id}/ws")
-async def chat(ws: WebSocket, conversation_id: UUID, store: StoreDep, llm: LLMDep) -> None:
+async def chat(
+    ws: WebSocket,
+    conversation_id: UUID,
+    store: StoreDep,
+    llm: LLMDep,
+    synthesizer: SynthesizerDep,
+    speech: bool = False,
+) -> None:
     await ws.accept()
     conversation = await store.get_conversation(conversation_id)
     if conversation is None:
         await ws.close(code=CLOSE_NOT_FOUND)
         return
 
-    log.info("chat_connected", conversation_id=str(conversation_id))
+    # `?speech=1` on the URL, because the opener is sent before any client frame could arrive.
+    conn = _Connection(ws, synthesizer, speech)
+    log.info("chat_connected", conversation_id=str(conversation_id), speech=speech)
     try:
         history = await store.list_messages(conversation_id)
         if conversation.ended_at is None and (not history or history[-1].role == "user"):
-            await _reply(ws, store, llm, conversation)
+            await _reply(conn, store, llm, conversation, perf_counter())
 
         while True:
             raw = await ws.receive_text()
             try:
-                incoming = ClientMessage.model_validate_json(raw)
+                frame = _frames.validate_json(raw)
             except ValidationError:
                 await _send(ws, {"type": "error", "detail": "Message must be 1-2000 characters."})
                 continue
-            content = normalize(incoming.content.strip())
+            if isinstance(frame, SpeechToggle):
+                conn.speech = frame.enabled
+                if not frame.enabled:
+                    await conn.stop_speaking()
+                continue
+            if isinstance(frame, TimingReport):
+                log.info(
+                    "voice_timing",
+                    conversation_id=str(conversation_id),
+                    release_to_audio_ms=frame.release_to_audio_ms,
+                )
+                continue
+            started = perf_counter()
+            content = normalize(frame.content.strip())
             if not content:
                 await _send(ws, {"type": "error", "detail": "Message is empty."})
                 continue
@@ -227,17 +325,37 @@ async def chat(ws: WebSocket, conversation_id: UUID, store: StoreDep, llm: LLMDe
             if current is None or current.ended_at is not None:
                 await _send(ws, {"type": "error", "detail": "This conversation has ended."})
                 continue
+            # Stop the previous reply's audio before acknowledging, so all of its frames reach
+            # the client before user_message_saved (decision 11).
+            await conn.stop_speaking()
             history = await store.list_messages(conversation_id)
             context = history[-1].content if history and history[-1].role == "assistant" else None
-            saved = await store.add_message(conversation_id, "user", content)
+            saved = await store.add_message(
+                conversation_id, "user", content, frame.input_mode, frame.audio_ms
+            )
             log.info(
-                "user_message", conversation_id=str(conversation_id), content_length=len(content)
+                "user_message",
+                conversation_id=str(conversation_id),
+                content_length=len(content),
+                input_mode=frame.input_mode.value,
+                audio_ms=frame.audio_ms,
             )
             await _send(ws, {"type": "user_message_saved", "id": str(saved.id)})
             pending.spawn(
                 conversation_id,
-                _correct(ws, store, llm, saved.id, content, context, Level(conversation.level)),
+                _correct(
+                    ws,
+                    store,
+                    llm,
+                    saved.id,
+                    content,
+                    context,
+                    Level(conversation.level),
+                    frame.input_mode,
+                ),
             )
-            await _reply(ws, store, llm, conversation)
+            await _reply(conn, store, llm, conversation, started)
     except WebSocketDisconnect:
         log.info("chat_disconnected", conversation_id=str(conversation_id))
+    finally:
+        await conn.stop_speaking()

@@ -125,11 +125,10 @@ plan:
 - **recall** drops by **≤ 0.10**
 - the **false-positive rate** rises by **≤ 0.05**
 
-**Caveat:** this uses today's *text-mode* correction prompt. The voice-mode prompt and filter
-(plan, decision 8) are not built yet. They are what stops transcription noise such as missing
-accents and fillers from being flagged, so expect false positives to look worse than they will be.
-**The comparison between vendors is still fair,** because they all use the same prompt. Re-run this
-step once voice mode lands, to check the absolute bar.
+Transcripts are checked in **voice mode** (the plan's decision 8: a transcript-aware prompt plus a
+filter for spelling- and accent-only corrections), as the app does. The typed baseline uses the
+text-mode prompt. Results from before voice mode existed are labelled "text" in the `report`
+table.
 
 ## 5. Text to speech (5 min per voice)
 

@@ -7,6 +7,7 @@ from fastapi.testclient import TestClient
 from app.corrections import locate_corrections
 from app.llm import parse_correction_report
 from app.routers.conversations import _correct
+from app.schemas.conversation import InputMode
 from app.schemas.correction import Correction, CorrectionReport, ErrorCategory
 from app.schemas.settings import Level
 from tests.conftest import FakeLLM, FakeStore
@@ -103,7 +104,9 @@ def test_flagged_sentence_gets_saved_id_and_located_corrections(
     assert found["message_id"] == str(user.id)
     assert (found["corrections"][0]["start"], found["corrections"][0]["end"]) == (3, 18)
     assert user.corrections is not None
-    assert llm.correct_calls == [("Yo soy muy cansado.", "Hola, ¿qué tal?", Level.B1)]
+    assert llm.correct_calls == [
+        ("Yo soy muy cansado.", "Hola, ¿qué tal?", Level.B1, InputMode.TEXT)
+    ]
 
     detail = client.get(f"/conversations/{cid}").json()
     by_role = {m["role"]: m for m in detail["messages"]}
