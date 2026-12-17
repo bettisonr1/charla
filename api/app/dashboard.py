@@ -12,6 +12,7 @@ from datetime import UTC, date, datetime, timedelta
 
 from app.corrections import normalize
 from app.models import Conversation, Message
+from app.pace import WeekIndex, build_pace
 from app.schemas.correction import ErrorCategory, LocatedCorrection, StoredCorrections
 from app.schemas.dashboard import (
     WINDOW_WEEKS,
@@ -23,6 +24,7 @@ from app.schemas.dashboard import (
     RecurringMistake,
     WeekStats,
 )
+from app.schemas.settings import DEFAULT_LEVEL, Level
 from app.summary import make_example
 
 # A category needs at least this many corrections in the window before we show a trend.
@@ -67,8 +69,12 @@ def _pair_key(c: LocatedCorrection) -> tuple[str, str]:
 
 
 def build_dashboard(
-    conversations: Sequence[Conversation], messages: Sequence[Message], now: datetime
+    conversations: Sequence[Conversation],
+    messages: Sequence[Message],
+    now: datetime,
+    level: Level = DEFAULT_LEVEL,
 ) -> DashboardOut:
+    """`level` is the learner's current level; it sets the speaking-pace target."""
     start = window_start(now)
     week_starts: list[date] = [(start + timedelta(weeks=i)).date() for i in range(WINDOW_WEEKS)]
 
@@ -201,4 +207,5 @@ def build_dashboard(
             for i in range(WINDOW_WEEKS)
         ],
         recent=recent,
+        pace=build_pace(messages, WeekIndex(week_starts[0], WINDOW_WEEKS), WINDOW_WEEKS, level),
     )

@@ -16,19 +16,15 @@ from enum import StrEnum
 from typing import Any
 
 from app.schemas.conversation import InputMode
-from app.speech_text import fold_with_map, speech_fold
+from app.speech_text import FILLERS, fold_with_map, speech_fold
 from evals.scoring import Case, Expected
-
-# Hesitation sounds that verbatim STT may emit. Removed before comparing a transcript with its
-# script, because the script never contains them. "este" and "pues" are fillers too, but also real
-# words, so they stay: removing them could hide a real word change.
-FILLERS = frozenset({"eh", "ehm", "em", "emm", "mm", "mmm", "hm", "hmm", "ah", "uh", "um", "eeh"})
-
 
 # --- Folding: compare speech, not spelling -----------------------------------------------------
 
 
 def words(text: str, drop_fillers: bool = False) -> list[str]:
+    """Folded words. `drop_fillers` removes hesitation sounds (FILLERS), which a script never
+    contains."""
     tokens = speech_fold(text).split()
     return [t for t in tokens if t not in FILLERS] if drop_fillers else tokens
 

@@ -8,10 +8,12 @@ from pydantic import BaseModel
 
 from app.schemas.conversation import SummaryExample
 from app.schemas.correction import ErrorCategory
+from app.schemas.settings import Level
 
 WINDOW_WEEKS = 8
 
 Direction = Literal["up", "down", "flat"]
+PaceVerdict = Literal["slow", "a_little_slow", "just_right", "a_little_quick", "quick"]
 
 
 class Headline(BaseModel):
@@ -59,6 +61,21 @@ class RecentConversation(BaseModel):
     corrections: int
 
 
+class Pace(BaseModel):
+    """Speaking pace in spoken messages (app/pace.py). Words per minute are whole numbers."""
+
+    level: Level  # the learner's current level, which sets the target
+    target_wpm: int
+    just_right_low: int
+    just_right_high: int
+    # Last two weeks pooled. None (and no verdict) with under 30 s of timed speech in them.
+    recent_wpm: int | None
+    recent_speech_seconds: int
+    recent_clips: int
+    verdict: PaceVerdict | None
+    weekly_wpm: list[int | None]  # oldest first; None for a week with under 30 s of speech
+
+
 class DashboardOut(BaseModel):
     generated_at: datetime
     window_weeks: int
@@ -67,3 +84,4 @@ class DashboardOut(BaseModel):
     recurring: list[RecurringMistake]
     weeks: list[WeekStats]
     recent: list[RecentConversation]
+    pace: Pace | None = None  # None until a spoken message has been timed

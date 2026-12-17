@@ -42,3 +42,15 @@ def fold_with_map(text: str) -> tuple[str, list[int]]:
 def speech_fold(text: str) -> str:
     """Case, punctuation and accent marks removed; ñ kept; whitespace collapsed."""
     return fold_with_map(text)[0]
+
+
+# Hesitation sounds a verbatim transcript may contain. They are not words the learner chose, so
+# they are left out of word counts (speaking pace) and transcript comparisons (the voice spike).
+# "este" and "pues" are fillers too, but also real words, so they stay: dropping them could hide
+# a real word.
+FILLERS = frozenset({"eh", "ehm", "em", "emm", "mm", "mmm", "hm", "hmm", "ah", "uh", "um", "eeh"})
+
+
+def spoken_words(text: str) -> list[str]:
+    """The words of a transcript, folded, with hesitation sounds removed."""
+    return [w for w in speech_fold(text).split() if w not in FILLERS]

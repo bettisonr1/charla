@@ -23,11 +23,13 @@ async def get_dashboard(store: StoreDep) -> DashboardOut:
     since = window_start(now)
     conversations = await store.list_conversations_since(since)
     messages = await store.list_user_messages_since(since)
-    dashboard = build_dashboard(conversations, messages, now)
+    learner = await store.get_settings()
+    dashboard = build_dashboard(conversations, messages, now, learner.level)
     log.info(
         "dashboard_built",
         conversations=len(conversations),
         user_messages=len(messages),
         categories=len(dashboard.categories),
+        pace_clips=dashboard.pace.recent_clips if dashboard.pace else 0,
     )
     return dashboard
