@@ -1,10 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { FRAME_MS, SpeechSpan, rms } from './speechSpan'
+import { audioContext } from './useSpeechPlayer'
 
 export type RecorderState = 'idle' | 'starting' | 'recording'
 
 export interface Recording {
   blob: Blob
   durationMs: number
+  /** First to last moment of voice, for speaking pace; null when it couldn't be measured. */
+  speechMs: number | null
 }
 
 /** Shorter than this is an accidental tap, not speech. */
@@ -14,6 +18,28 @@ export const MAX_RECORDING_MS = 60_000
 
 // Chrome and Firefox record Opus in WebM; iOS Safari records AAC in MP4. The server takes both.
 const FORMATS = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/ogg;codecs=opus']
+
+/**
+ * Sample the microphone's level every FRAME_MS into a SpeechSpan. Returns a stop function. Does
+ * nothing (and the span stays unknown) where Web Audio is unavailable.
+ */
+function meterSpeech(stream: MediaStream, span: SpeechSpan, startedAt: () => number): () => void {
+  const ctx = audioContext()
+  if (!ctx || typeof ctx.createMediaStreamSource !== 'function') return () => {}
+  const source = ctx.createMediaStreamSource(stream)
+  const analyser = ctx.createAnalyser()
+  analyser.fftSize = 1024
+  source.connect(analyser) // not to the speakers: we only listen to the level
+  const frame = new Float32Array(analyser.fftSize)
+  const timer = setInterval(() => {
+    analyser.getFloatTimeDomainData(frame)
+    span.push(performance.now() - startedAt(), rms(frame))
+  }, FRAME_MS)
+  return () => {
+    clearInterval(timer)
+    source.disconnect()
+  }
+}
 
 export function recordingSupported(): boolean {
   return typeof MediaRecorder !== 'undefined' && !!navigator.mediaDevices?.getUserMedia
@@ -79,10 +105,13 @@ export function useRecorder(onDone: (recording: Recording | null) => void) {
     const mimeType = FORMATS.find((f) => MediaRecorder.isTypeSupported(f))
     const rec = new MediaRecorder(stream, mimeType ? { mimeType } : undefined)
     const chunks: Blob[] = []
+    const span = new SpeechSpan()
+    const stopMeter = meterSpeech(stream, span, () => startedAt.current)
     rec.ondataavailable = (e) => {
       if (e.data.size) chunks.push(e.data)
     }
     rec.onstop = () => {
+      stopMeter()
       stream.getTracks().forEach((t) => t.stop())
       recorder.current = null
       setState('idle')
@@ -92,7 +121,11 @@ export function useRecorder(onDone: (recording: Recording | null) => void) {
         onDoneRef.current(null)
         return
       }
-      onDoneRef.current({ blob: new Blob(chunks, { type: rec.mimeType }), durationMs })
+      onDoneRef.current({
+        blob: new Blob(chunks, { type: rec.mimeType }),
+        durationMs,
+        speechMs: span.spanMs(),
+      })
     }
     recorder.current = rec
     startedAt.current = performance.now()

@@ -11,7 +11,9 @@ import { useCallback, useEffect, useRef } from 'react'
 
 let context: AudioContext | null = null
 
-function audioContext(): AudioContext | null {
+/** The app's one audio context, shared with the recorder's level meter: iOS limits how many a
+ * page may open. */
+export function audioContext(): AudioContext | null {
   if (context) return context
   const Ctor = window.AudioContext ?? (window as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
   if (!Ctor) return null

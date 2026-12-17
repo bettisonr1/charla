@@ -113,7 +113,7 @@ export default function Chat({ conversationId }: { conversationId: string }) {
     setTranscribing(true)
     try {
       const text = await transcribe(recording.blob)
-      if (!send(text, { audioMs: recording.durationMs })) {
+      if (!send(text, { audioMs: recording.durationMs, speechMs: recording.speechMs })) {
         reportError('Not connected. Your message was not sent.')
       }
     } catch (e) {

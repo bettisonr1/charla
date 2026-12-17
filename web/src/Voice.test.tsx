@@ -57,6 +57,8 @@ beforeEach(() => {
   stubWebSocket()
   voice = stubVoice()
   clock = stubClock()
+  FakeAudioContext.level = 0
+  FakeAudioContext.onFrame = null
   for (const ctx of FakeAudioContext.instances) {
     ctx.started = []
     ctx.decoded = 0
@@ -110,6 +112,7 @@ it('records, transcribes and sends a spoken message', async () => {
     content: 'yo soy muy cansado',
     input_mode: 'voice',
     audio_ms: 2400,
+    speech_ms: null, // the fake mic was silent, so no speech span could be measured
   })
   const [path, init] = fetchMock.mock.calls.find(([p]) => p === '/api/voice/transcribe')!
   expect(path).toBe('/api/voice/transcribe')
@@ -117,6 +120,25 @@ it('records, transcribes and sends a spoken message', async () => {
   expect(FakeMediaRecorder.instances[0].mimeType).toBe('audio/webm;codecs=opus')
   expect(screen.getByText('yo soy muy cansado')).toBeInTheDocument()
   expect(screen.getByRole('img', { name: 'Spoken' })).toBeInTheDocument()
+})
+
+it('measures how long you actually spoke, for speaking pace', async () => {
+  const { socket } = await openChat()
+  FakeAudioContext.level = 0.2 // speaking
+  FakeAudioContext.onFrame = () => {
+    clock.now += 100 // each level sample is 100 ms of fake time
+  }
+  const mic = screen.getByRole('button', { name: 'Hold to talk' })
+  fireEvent.pointerDown(mic, { pointerId: 1 })
+  await screen.findByRole('status')
+  await new Promise((r) => setTimeout(r, 400)) // let the level meter sample a few frames
+  FakeAudioContext.onFrame = null
+  fireEvent.pointerUp(screen.getByRole('button', { name: 'Recording, release to send' }))
+
+  await waitFor(() => expect(sent(socket)).toHaveLength(1))
+  const frame = sent(socket)[0]
+  expect(frame.speech_ms).toBeGreaterThanOrEqual(500)
+  expect(frame.speech_ms).toBeLessThanOrEqual(frame.audio_ms)
 })
 
 it('releases the microphone after each recording', async () => {

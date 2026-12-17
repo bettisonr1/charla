@@ -72,6 +72,8 @@ class ClientMessage(BaseModel):
     content: str = Field(min_length=1, max_length=MAX_MESSAGE_LENGTH)
     input_mode: InputMode = InputMode.TEXT
     audio_ms: int | None = Field(default=None, ge=0, le=MAX_AUDIO_MS)
+    # First to last moment of voice in the recording; used for speaking pace.
+    speech_ms: int | None = Field(default=None, ge=0, le=MAX_AUDIO_MS)
 
 
 class SpeechToggle(BaseModel):

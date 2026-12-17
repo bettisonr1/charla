@@ -3,7 +3,8 @@
 WebSocket protocol (JSON text frames):
 
   client -> server   {"type": "message", "content": "<the learner's text>",
-                      "input_mode": "text" | "voice", "audio_ms": <recording length, voice only>}
+                      "input_mode": "text" | "voice", "audio_ms": <recording length, voice only>,
+                      "speech_ms": <first to last moment of voice, voice only>}
                      {"type": "speech", "enabled": true | false}
                      {"type": "timing", "release_to_audio_ms": <mic release to first audio>}
   server -> client   {"type": "user_message_saved", "id": "<message id>"}
@@ -331,7 +332,12 @@ async def chat(
             history = await store.list_messages(conversation_id)
             context = history[-1].content if history and history[-1].role == "assistant" else None
             saved = await store.add_message(
-                conversation_id, "user", content, frame.input_mode, frame.audio_ms
+                conversation_id,
+                "user",
+                content,
+                frame.input_mode,
+                frame.audio_ms,
+                frame.speech_ms,
             )
             log.info(
                 "user_message",
@@ -339,6 +345,7 @@ async def chat(
                 content_length=len(content),
                 input_mode=frame.input_mode.value,
                 audio_ms=frame.audio_ms,
+                speech_ms=frame.speech_ms,
             )
             await _send(ws, {"type": "user_message_saved", "id": str(saved.id)})
             pending.spawn(

@@ -153,14 +153,24 @@ def test_voice_message_is_saved_with_its_mode_and_corrected_as_voice(
                 "content": "yo soy cansado",
                 "input_mode": "voice",
                 "audio_ms": 2100,
+                "speech_ms": 1650,
             }
         )
         _collect(ws, "message_done")
     user = next(m for m in store.messages if m.role == "user")
-    assert (user.input_mode, user.audio_ms) == ("voice", 2100)
+    assert (user.input_mode, user.audio_ms, user.speech_ms) == ("voice", 2100, 1650)
     assert llm.correct_calls[-1][3] is InputMode.VOICE
     detail = client.get(f"/conversations/{cid}").json()
     assert [m["input_mode"] for m in detail["messages"]] == ["text", "voice", "text"]
+
+
+def test_a_negative_speech_span_is_rejected(client: TestClient, store: FakeStore) -> None:
+    cid = _create(client)
+    with client.websocket_connect(f"/conversations/{cid}/ws") as ws:
+        _collect(ws, "message_done")
+        ws.send_json({"type": "message", "content": "hola", "input_mode": "voice", "speech_ms": -5})
+        assert ws.receive_json()["type"] == "error"
+    assert not any(m.role == "user" for m in store.messages)
 
 
 def test_typed_messages_still_default_to_text(client: TestClient, store: FakeStore) -> None:

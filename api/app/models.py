@@ -41,6 +41,11 @@ class Message(Base):
     # Length of the recording, for voice messages. The audio itself is never stored (decision 12),
     # so this is the only way to compute speaking pace later.
     audio_ms: Mapped[int | None] = mapped_column(Integer)
+    # From the first to the last moment of voice in the recording, measured in the browser. It
+    # leaves out the silence while the mic button is held before and after speaking, which would
+    # otherwise make every speaking pace look slow. None for typed messages and when no voice was
+    # detected.
+    speech_ms: Mapped[int | None] = mapped_column(Integer)
     # Structured corrections for a user message (see app.schemas.correction.CorrectionReport).
     corrections: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

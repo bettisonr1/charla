@@ -51,6 +51,7 @@ class Store(Protocol):
         content: str,
         input_mode: InputMode = InputMode.TEXT,
         audio_ms: int | None = None,
+        speech_ms: int | None = None,
     ) -> Message: ...
 
     async def save_corrections(self, message_id: UUID, corrections: StoredCorrections) -> None:
@@ -140,6 +141,7 @@ class SqlStore:
         content: str,
         input_mode: InputMode = InputMode.TEXT,
         audio_ms: int | None = None,
+        speech_ms: int | None = None,
     ) -> Message:
         message = Message(
             conversation_id=conversation_id,
@@ -147,6 +149,7 @@ class SqlStore:
             content=content,
             input_mode=input_mode.value,
             audio_ms=audio_ms,
+            speech_ms=speech_ms,
         )
         self._session.add(message)
         await self._session.commit()

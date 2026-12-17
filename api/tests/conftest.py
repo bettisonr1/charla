@@ -68,6 +68,7 @@ class FakeStore:
         content: str,
         input_mode: InputMode = InputMode.TEXT,
         audio_ms: int | None = None,
+        speech_ms: int | None = None,
     ) -> Message:
         message = Message(
             id=uuid4(),
@@ -76,6 +77,7 @@ class FakeStore:
             content=content,
             input_mode=input_mode.value,
             audio_ms=audio_ms,
+            speech_ms=speech_ms,
             created_at=datetime.now(UTC),
         )
         self.messages.append(message)

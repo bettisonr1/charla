@@ -28,6 +28,10 @@ export class FakeMediaRecorder {
 
 export class FakeAudioContext {
   static instances: FakeAudioContext[] = []
+  /** Microphone level the analyser reports (all samples equal, so this is also the RMS). */
+  static level = 0
+  /** Called on every analyser read, e.g. to move a fake clock on by one frame. */
+  static onFrame: (() => void) | null = null
   state = 'running'
   currentTime = 0
   destination = {}
@@ -46,6 +50,20 @@ export class FakeAudioContext {
   decodeAudioData() {
     this.decoded += 1
     return Promise.resolve({ duration: 1.5 })
+  }
+
+  createMediaStreamSource() {
+    return { connect: () => {}, disconnect: () => {} }
+  }
+
+  createAnalyser() {
+    return {
+      fftSize: 2048,
+      getFloatTimeDomainData: (frame: Float32Array) => {
+        frame.fill(FakeAudioContext.level)
+        FakeAudioContext.onFrame?.()
+      },
+    }
   }
 
   createBufferSource() {

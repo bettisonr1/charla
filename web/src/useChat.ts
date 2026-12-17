@@ -144,28 +144,37 @@ export function useChat(conversationId: string, options: ChatOptions = {}) {
   }, [conversationId])
 
   /** Send a typed message, or a spoken one (its transcript) when `voice` is given. */
-  const send = useCallback((content: string, voice?: { audioMs: number }): boolean => {
-    const socket = socketRef.current
-    const text = content.trim()
-    if (!text || socket?.readyState !== WebSocket.OPEN) return false
-    localId.current += 1
-    setError(null)
-    setMessages((prev) => [
-      ...prev,
-      {
-        id: `local-${localId.current}`,
-        role: 'user',
-        content: text,
-        input_mode: voice ? 'voice' : 'text',
-        created_at: new Date().toISOString(),
-      },
-    ])
-    const frame = voice
-      ? { type: 'message', content: text, input_mode: 'voice', audio_ms: Math.round(voice.audioMs) }
-      : { type: 'message', content: text }
-    socket.send(JSON.stringify(frame))
-    return true
-  }, [])
+  const send = useCallback(
+    (content: string, voice?: { audioMs: number; speechMs: number | null }): boolean => {
+      const socket = socketRef.current
+      const text = content.trim()
+      if (!text || socket?.readyState !== WebSocket.OPEN) return false
+      localId.current += 1
+      setError(null)
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `local-${localId.current}`,
+          role: 'user',
+          content: text,
+          input_mode: voice ? 'voice' : 'text',
+          created_at: new Date().toISOString(),
+        },
+      ])
+      const frame = voice
+        ? {
+            type: 'message',
+            content: text,
+            input_mode: 'voice',
+            audio_ms: Math.round(voice.audioMs),
+            speech_ms: voice.speechMs === null ? null : Math.round(voice.speechMs),
+          }
+        : { type: 'message', content: text }
+      socket.send(JSON.stringify(frame))
+      return true
+    },
+    [],
+  )
 
   /** Turn spoken replies on or off from the next reply on, without reconnecting. */
   const setSpeech = useCallback((enabled: boolean) => {
