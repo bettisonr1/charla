@@ -6,6 +6,7 @@ import {
   type Dashboard as DashboardData,
   type Direction,
 } from './api'
+import SpeakingPace from './SpeakingPace'
 import Sparkline from './Sparkline'
 import TabBar from './TabBar'
 
@@ -118,6 +119,8 @@ export default function Dashboard() {
       {data && hasData && (
         <>
           <Headline data={data} />
+
+          <SpeakingPace pace={data.pace} />
 
           {data.recurring.length > 0 && (
             <section className="dash-card">

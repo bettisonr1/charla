@@ -28,7 +28,9 @@ function meterSpeech(stream: MediaStream, span: SpeechSpan, startedAt: () => num
   if (!ctx || typeof ctx.createMediaStreamSource !== 'function') return () => {}
   const source = ctx.createMediaStreamSource(stream)
   const analyser = ctx.createAnalyser()
-  analyser.fftSize = 1024
+  // 2048 samples is about 43 ms at 48 kHz, so reads every FRAME_MS (50 ms) cover nearly all
+  // of the audio. A smaller window leaves gaps that a short sound can fall into unheard.
+  analyser.fftSize = 2048
   source.connect(analyser) // not to the speakers: we only listen to the level
   const frame = new Float32Array(analyser.fftSize)
   const timer = setInterval(() => {

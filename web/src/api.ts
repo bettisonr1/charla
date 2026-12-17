@@ -188,6 +188,23 @@ export interface RecentConversation {
   corrections: number
 }
 
+export type PaceVerdict = 'slow' | 'a_little_slow' | 'just_right' | 'a_little_quick' | 'quick'
+
+/** Speaking pace in spoken messages, in words per minute. */
+export interface Pace {
+  level: Level
+  target_wpm: number
+  just_right_low: number
+  just_right_high: number
+  /** The last two weeks pooled; null (and no verdict) with under 30 s of timed speech. */
+  recent_wpm: number | null
+  recent_speech_seconds: number
+  recent_clips: number
+  verdict: PaceVerdict | null
+  /** Oldest first; null for a week with under 30 s of speech. */
+  weekly_wpm: (number | null)[]
+}
+
 export interface Dashboard {
   generated_at: string
   window_weeks: number
@@ -196,6 +213,8 @@ export interface Dashboard {
   recurring: RecurringMistake[]
   weeks: WeekStats[]
   recent: RecentConversation[]
+  /** null until a spoken message has been timed. */
+  pace?: Pace | null
 }
 
 export function getDashboard(): Promise<Dashboard> {

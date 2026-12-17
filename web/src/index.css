@@ -487,6 +487,59 @@ button:disabled {
 
 /* Dashboard */
 
+/* Speaking pace */
+.pace-verdict {
+  display: inline-block;
+  padding: 0.15rem 0.6rem;
+  border-radius: 999px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  background: rgb(214 140 0 / 0.18);
+}
+
+.pace-verdict.pace-just_right {
+  background: rgb(46 160 67 / 0.2);
+}
+
+.pace-scale {
+  width: 100%;
+  max-width: 24rem;
+  height: auto;
+  overflow: visible;
+}
+
+.pace-track {
+  fill: rgb(128 128 128 / 0.2);
+}
+
+.pace-band {
+  fill: rgb(46 160 67 / 0.45);
+}
+
+.pace-you {
+  stroke: currentColor;
+  stroke-width: 2.5;
+}
+
+.pace-you-label,
+.pace-tick,
+.pace-end {
+  fill: currentColor;
+  font-size: 11px;
+}
+
+.pace-end {
+  opacity: 0.6;
+}
+
+.pace-you-label {
+  font-weight: 600;
+}
+
+.pace-trend strong {
+  font-variant-numeric: tabular-nums;
+}
+
 .visually-hidden {
   position: absolute;
   width: 1px;
