@@ -132,12 +132,23 @@ export interface SummaryGroup {
   examples: SummaryExample[]
 }
 
+/** How a pattern the conversation quietly steered towards went (learner memory). */
+export interface PracticeLine {
+  pattern_id: string
+  label: string
+  correct_uses: number
+  hits: number
+}
+
 export interface ConversationSummary {
   conversation_id: string
   ended_at: string | null
   messages_sent: number
   total_corrections: number
   groups: SummaryGroup[]
+  practice?: PracticeLine[]
+  /** True until the memory sweep has looked at this conversation; fetch again shortly. */
+  practice_pending?: boolean
 }
 
 export function getSummary(id: string): Promise<ConversationSummary> {
@@ -200,6 +211,37 @@ export interface Dashboard {
 
 export function getDashboard(): Promise<Dashboard> {
   return request('/dashboard')
+}
+
+export type PatternStatus = 'active' | 'mastered' | 'dismissed'
+export type PatternStage = 'working_on' | 'getting_there' | 'fixed' | 'dismissed'
+
+/** A recurring mistake, as a rule, built up across conversations (learner memory). */
+export interface MistakePattern {
+  id: string
+  label: string
+  rule: string
+  category: ErrorCategory
+  status: PatternStatus
+  status_source: 'rule' | 'learner'
+  stage: PatternStage
+  hits: number
+  last_hit_at: string | null
+  correct_uses: number
+  correct_uses_since_last_hit: number
+  examples: SummaryExample[]
+}
+
+export function listPatterns(): Promise<MistakePattern[]> {
+  return request('/memory/patterns')
+}
+
+export function setPatternStatus(id: string, status: PatternStatus): Promise<MistakePattern> {
+  return request(`/memory/patterns/${id}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ status }),
+  })
 }
 
 /** Human-readable names for error categories. */
