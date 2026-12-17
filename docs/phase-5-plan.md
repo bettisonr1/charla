@@ -662,7 +662,10 @@ turns cut off early (counted by you).
 - **Dashboard split by `input_mode`:** errors per 100 words, spoken vs. written. The gap between
   them is the interesting number for most learners.
 - **Fluency measures with no pronunciation scoring:**
-  - **Speaking pace:** words per minute, from the transcript and `audio_ms`.
+  - **Speaking pace:** built early, as a card on the progress screen. It uses the measured span
+    of voice (`speech_ms`) rather than `audio_ms`, because the recording's length includes the
+    silence while the button is held. Definitions and targets: `docs/dashboard-plan.md`,
+    "Speaking pace".
   - **Filler rate and false-start rate:** from the verbatim transcripts (decision 6).
   - All are shown as weekly averages, like D3's naturalness rating, because single-message values
     are noisy.

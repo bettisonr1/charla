@@ -76,6 +76,76 @@ omitted.
   value as a conversation id, so `dashboard` must be matched first.
 - Styles in `index.css`, narrow viewport first.
 
+## Speaking pace
+
+**Status:** implemented. A card under the headline shows how fast you speak in spoken messages,
+compared with a target for your level.
+
+### What it shows
+
+- **Words per minute** over the last two weeks, with a verdict in plain words: slow, a little
+  slow, just right, a little quick or quick.
+- **A scale** with the just-right band and your position on it, and one line of advice.
+- **Week by week:** the last four weeks that had enough speech, as numbers.
+- **The basis:** the target, the just-right range, and how much speech the number rests on.
+- **Before any timed speech:** an invitation to use the mic instead.
+
+### Definitions (`api/app/pace.py`)
+
+- **Pace** = words / speaking time, pooled: total words over total time, so a long turn weighs
+  more than a short burst. Pauses inside a turn count, because hesitating is part of how fast you
+  get your meaning across (this is "speech rate" in fluency research).
+- **Words** are the transcript's words with hesitation sounds (eh, em, mm) left out. "Este" and
+  "pues" stay, since they are also real words.
+- **Speaking time** is `messages.speech_ms`: from the first to the last moment of voice in the
+  recording, measured in the browser. It is not the recording's length, which includes the
+  silence while the button is held before and after speaking. For a 12-word, 5-second turn, one
+  second of that dead air turns 144 wpm into 120, enough to call everyone slow.
+- **Which messages count:** spoken, with a measured `speech_ms` of at least 1 s, and at least 3
+  words. Voice messages recorded before `speech_ms` existed are left out.
+- **Minimum:** under 30 s of speech in a period gives no rate, and no verdict.
+- **Weeks** are the dashboard's: Monday-start, UTC. The verdict uses the last two weeks pooled,
+  so it still means something on a Monday morning.
+
+### Measuring speaking time (`web/src/speechSpan.ts`)
+
+While recording, the browser reads the microphone's level every 50 ms, each read covering about
+43 ms of audio. A read at or above an RMS level of 0.02 counts as voice. A run must last at least
+two reads (100 ms), so a single tap or click is ignored. The span runs from the start of the first
+such run to the end of the last. Spans under 0.5 s are reported as unknown.
+
+The 0.02 threshold was checked only against Chromium's fake microphone, whose beeps peak around
+0.3 with noise suppression on. **Check it on a real phone in a real room:** if quiet speakers come
+out as unknown, lower it; if background noise counts as speech, raise it.
+
+### Targets and verdicts
+
+| Level | Target (wpm) | Just right (wpm) |
+| --- | --- | --- |
+| A2 | 90 | 77 to 103 |
+| B1 | 110 | 94 to 126 |
+| B2 | 130 | 111 to 149 |
+
+Verdicts are bands around the target: under 0.70 of it is slow, 0.70 to 0.85 a little slow, 0.85
+to 1.15 just right, 1.15 to 1.35 a little quick, and above that quick. The target follows the
+learner's current level setting, not the level of each conversation: it answers "how am I doing
+now?".
+
+**These targets are judgment, not a standard.** No published words-per-minute norm for Spanish
+learners by CEFR level was found. The anchors are:
+
+- A study of English learners describing pictures measured 118 wpm at B2, 142 at C1 and 174 for
+  native speakers ([paper](https://www.birmingham.ac.uk/documents/college-artslaw/corpus/conference-archives/2017/general/paper229.pdf)).
+- Speech rate rises with proficiency ([Taiwan Journal of TESOL](https://ah.lib.nccu.edu.tw/bitstream/140.119/132489/1/10.pdf),
+  [University of Groningen](https://research.rug.nl/en/publications/fluency-measures-and-l2-speaking-proficiency-levels/)).
+- Words-per-minute figures compare poorly across languages, and Spanish is fast in syllables but
+  carries less per syllable ([speech tempo](https://www.wikipedia.org/wiki/Speech_tempo),
+  [Donders Institute](https://blog.donders.ru.nl/a-fast-spanish-speaker-thats-not-saying-much/?lang=en)).
+
+The targets sit one step above each level (the B1+1 principle) and slightly under the English
+figures. They live in `TARGET_WPM` and `BANDS` in `app/pace.py`, so tuning them is a two-line
+change. Once there is real data, the learner's own trend is a better guide than any fixed number.
+
 ## Tests
 
 - `api/tests/test_dashboard.py`: rate maths, unchecked messages excluded, week bucketing at a
@@ -105,3 +175,4 @@ or dialect setting.
 
 - Is Monday-start UTC weeks acceptable until a timezone setting exists?
 - Should the 15% flat threshold and the 5-correction minimum be tuned once there is real data?
+- Are the speaking-pace targets right for this learner? Revisit after a few weeks of real speech.
