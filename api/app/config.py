@@ -11,6 +11,8 @@ class Settings(BaseSettings):
     anthropic_model: str = "claude-sonnet-5-5"
     # Haiku until the eval (api/evals) says otherwise; see docs/phase-2-evals.md.
     correction_model: str = "claude-haiku-5-5"
+    # The learner-memory sweep (docs/phase-7-plan.md). Off the hot path; evals/patterns.py decides.
+    memory_model: str = "claude-haiku-5-5"
     cors_origins: list[str] = ["http://localhost:5173"]
 
     # Voice (docs/phase-5-plan.md). "openai" calls OpenAI with openai_api_key; "fake" needs no key

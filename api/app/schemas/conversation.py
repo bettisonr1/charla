@@ -57,8 +57,16 @@ class ConversationOut(BaseModel):
     ended_at: datetime | None = None
 
 
+class TargetOut(BaseModel):
+    """A mistake pattern the conversation quietly steers towards (docs/phase-7-plan.md)."""
+
+    id: UUID
+    label: str
+
+
 class ConversationDetail(ConversationOut):
     messages: list[MessageOut]
+    targets: list[TargetOut] = Field(default_factory=list)
 
 
 MAX_AUDIO_MS = 10 * 60 * 1000
@@ -105,9 +113,22 @@ class SummaryGroup(BaseModel):
     examples: list[SummaryExample]
 
 
+class PracticeLine(BaseModel):
+    """How a targeted pattern went in this conversation, shown on the summary (decision 8)."""
+
+    pattern_id: UUID
+    label: str
+    correct_uses: int
+    hits: int
+
+
 class ConversationSummary(BaseModel):
     conversation_id: UUID
     ended_at: datetime | None
     messages_sent: int
     total_corrections: int
     groups: list[SummaryGroup]
+    practice: list[PracticeLine] = Field(default_factory=list)
+    # True while the learner-memory sweep has not processed this conversation yet, so the
+    # practice lines may still be missing. The client fetches the summary again later.
+    practice_pending: bool = False

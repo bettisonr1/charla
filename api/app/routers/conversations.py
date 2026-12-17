@@ -38,9 +38,10 @@ import structlog
 from fastapi import APIRouter, Depends, HTTPException, WebSocket, WebSocketDisconnect
 from pydantic import TypeAdapter, ValidationError
 
-from app import pending
+from app import memory_sweep, pending
 from app.corrections import check_message, normalize
 from app.llm import LLM, LLMUnavailableError, get_llm
+from app.memory import practice_lines
 from app.models import Conversation
 from app.prompts import build_system_prompt, to_api_messages
 from app.schemas.conversation import (
@@ -52,11 +53,12 @@ from app.schemas.conversation import (
     InputMode,
     MessageOut,
     SpeechToggle,
+    TargetOut,
     TimingReport,
 )
 from app.schemas.correction import StoredCorrections
 from app.schemas.settings import Dialect, Level
-from app.store import Store, get_store
+from app.store import Store, StoreFactory, get_store, get_store_factory
 from app.summary import build_summary
 from app.voice.base import Synthesizer
 from app.voice.providers import get_synthesizer
@@ -69,6 +71,7 @@ router = APIRouter(prefix="/conversations", tags=["conversations"])
 StoreDep = Annotated[Store, Depends(get_store)]
 LLMDep = Annotated[LLM, Depends(get_llm)]
 SynthesizerDep = Annotated[Synthesizer, Depends(get_synthesizer)]
+StoreFactoryDep = Annotated[StoreFactory, Depends(get_store_factory)]
 
 _frames: TypeAdapter[ClientFrame] = TypeAdapter(ClientFrame)
 
@@ -78,15 +81,21 @@ SUMMARY_WAIT_SECONDS = 5.0
 
 
 @router.post("", response_model=ConversationOut, status_code=201)
-async def create_conversation(body: ConversationCreate, store: StoreDep) -> Conversation:
+async def create_conversation(
+    body: ConversationCreate, store: StoreDep, open_store: StoreFactoryDep, llm: LLMDep
+) -> Conversation:
     conversation = await store.create_conversation(body.scenario.strip())
+    targets = await memory_sweep.pick_targets(store, conversation.id)
     log.info(
         "conversation_created",
         conversation_id=str(conversation.id),
         scenario_length=len(conversation.scenario),
         level=conversation.level,
         dialect=conversation.dialect,
+        targets=len(targets),
     )
+    # Catch up on conversations that were left open rather than ended (decision 3).
+    memory_sweep.spawn(memory_sweep.catch_up(open_store, llm))
     return conversation
 
 
@@ -101,6 +110,7 @@ async def get_conversation(conversation_id: UUID, store: StoreDep) -> Conversati
     if conversation is None:
         raise HTTPException(status_code=404, detail="Conversation not found")
     messages = await store.list_messages(conversation_id)
+    targets = await store.list_targets(conversation_id)
     return ConversationDetail(
         id=conversation.id,
         scenario=conversation.scenario,
@@ -109,17 +119,27 @@ async def get_conversation(conversation_id: UUID, store: StoreDep) -> Conversati
         created_at=conversation.created_at,
         ended_at=conversation.ended_at,
         messages=[MessageOut.model_validate(m) for m in messages],
+        targets=[TargetOut(id=t.id, label=t.label) for t in targets],
     )
 
 
 @router.post("/{conversation_id}/end", response_model=ConversationOut)
-async def end_conversation(conversation_id: UUID, store: StoreDep) -> Conversation:
+async def end_conversation(
+    conversation_id: UUID, store: StoreDep, open_store: StoreFactoryDep, llm: LLMDep
+) -> Conversation:
     """End the conversation for good: the chat becomes read-only and the summary is final."""
     conversation = await store.end_conversation(conversation_id)
     if conversation is None:
         raise HTTPException(status_code=404, detail="Conversation not found")
     log.info("conversation_ended", conversation_id=str(conversation_id))
+    memory_sweep.spawn(_sweep_after_end(conversation_id, open_store, llm))
     return conversation
+
+
+async def _sweep_after_end(conversation_id: UUID, open_store: StoreFactory, llm: LLM) -> None:
+    # Corrections still in flight are part of what the sweep groups, so give them time to land.
+    await pending.wait_for_corrections(conversation_id, SUMMARY_WAIT_SECONDS)
+    await memory_sweep.catch_up(open_store, llm)
 
 
 @router.get("/{conversation_id}/summary", response_model=ConversationSummary)
@@ -132,7 +152,14 @@ async def get_summary(conversation_id: UUID, store: StoreDep) -> ConversationSum
     # Corrections still in flight get a few seconds to land; then summarise what we have.
     await pending.wait_for_corrections(conversation_id, SUMMARY_WAIT_SECONDS)
     messages = await store.list_messages(conversation_id)
-    return build_summary(conversation, messages)
+    summary = build_summary(conversation, messages)
+    summary.practice = practice_lines(
+        conversation_id, await store.list_patterns(), await store.list_practice()
+    )
+    last = max((m.created_at for m in messages), default=conversation.created_at)
+    swept = conversation.memory_processed_at
+    summary.practice_pending = swept is None or last > swept
+    return summary
 
 
 async def _send(ws: WebSocket, event: dict[str, Any]) -> None:
@@ -174,7 +201,10 @@ async def _reply(
     ws = conn.ws
     history = await store.list_messages(conversation.id)
     system = build_system_prompt(
-        conversation.scenario, Level(conversation.level), Dialect(conversation.dialect)
+        conversation.scenario,
+        Level(conversation.level),
+        Dialect(conversation.dialect),
+        await store.list_targets(conversation.id),
     )
     await conn.stop_speaking()
     speaker = None
