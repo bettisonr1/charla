@@ -8,6 +8,7 @@ import {
 } from './api'
 import Sparkline from './Sparkline'
 import TabBar from './TabBar'
+import YourMistakes from './YourMistakes'
 
 const DIRECTION: Record<Direction, { arrow: string; text: string }> = {
   up: { arrow: '↑', text: 'more mistakes lately' },
@@ -119,22 +120,26 @@ export default function Dashboard() {
         <>
           <Headline data={data} />
 
-          {data.recurring.length > 0 && (
-            <section className="dash-card">
-              <h2>Mistakes you keep making</h2>
-              <ul className="dash-recurring">
-                {data.recurring.map((r) => (
-                  <li key={`${r.original}→${r.corrected}`}>
-                    <p>
-                      <del>{r.original}</del> → <strong>{r.corrected}</strong>{' '}
-                      <span className="count">×{r.count}</span>
-                    </p>
-                    <p className="summary-fix">{r.example_sentence}</p>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
+          <YourMistakes
+            fallback={
+              data.recurring.length > 0 && (
+                <section className="dash-card">
+                  <h2>Mistakes you keep making</h2>
+                  <ul className="dash-recurring">
+                    {data.recurring.map((r) => (
+                      <li key={`${r.original}→${r.corrected}`}>
+                        <p>
+                          <del>{r.original}</del> → <strong>{r.corrected}</strong>{' '}
+                          <span className="count">×{r.count}</span>
+                        </p>
+                        <p className="summary-fix">{r.example_sentence}</p>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )
+            }
+          />
 
           <section className="dash-card">
             <h2>By type of mistake</h2>

@@ -58,7 +58,8 @@ was itself deferred in Phase 3.
 7. **Status is a transparent rule, and the learner can override it.**
    - `active`: the default.
    - `mastered`: correct uses in 3 separate conversations since the last hit, with no hit in
-     between. Any new hit sends it back to `active`.
+     between. Any new hit sends it back to `active`, including on a pattern the learner marked
+     fixed by hand.
    - `dismissed`: set only by the learner ("this isn't a mistake"). It is never targeted and is
      hidden from the dashboard. This doubles as a way to report false-positive corrections.
    - The learner can also mark a pattern mastered by hand. `status_source` records whether a status
@@ -101,8 +102,8 @@ tests mock.
 - `ConversationSummary` gains `practice: [{label, correct_uses, hits}]`. It is empty until processing
   finishes, so the summary screen polls for it once, a few seconds later, the same way it already
   waits for corrections still in flight.
-- `GET /api/dashboard`'s `recurring` section switches to patterns once any exist, and keeps the
-  exact-pair grouping as a fallback.
+- `GET /api/dashboard` is unchanged. The web's "Your mistakes" section replaces the exact-pair
+  `recurring` list once any patterns exist, and shows the old list until then.
 
 ## Web
 
@@ -163,4 +164,49 @@ tests mock.
 - **Voice messages** have their spelling-only corrections filtered already (Phase 5.1), so they feed
   patterns like typed messages. Spoken-vs-written splits belong to step 5.5.
 - **To confirm:** 2 targets per conversation, the 3-conversation mastery rule, and revealing
+  practice on the summary.
+
+## Status
+
+**7.1–7.3 built. Neither eval has been run against a real model yet: there is no API key where it
+was built.**
+
+Built:
+- **Data:** `mistake_patterns`, `pattern_hits`, `pattern_practice` and
+  `conversations.memory_processed_at` (migration `a7c4e9d2b815`). Run up, down and up again against
+  a real Postgres, and `alembic check` reports no drift.
+- **Sweep** (`app/memory_sweep.py`, pure logic in `app/memory.py`):
+  - runs in the background after End (once in-flight corrections land) and as a catch-up on
+    conversation creation, one sweep at a time
+  - re-sweeps a conversation the learner came back to, sending only the new corrections
+  - `scripts/backfill_memory.py` sweeps existing history once
+  - model output is validated: unknown corrections or patterns are dropped, and unused new
+    patterns are not saved
+- **Steering:** up to 2 targets are snapshotted at creation and sit in a `<practice>` block of the
+  reply prompt. Correct uses must quote the learner, and the quote is checked.
+- **API:** `GET/PATCH /memory/patterns`, `targets` on the conversation detail, and `practice` and
+  `practice_pending` on the summary.
+- **Web:** a "Your mistakes" section on Progress, with Working on, Getting there and Fixed, plus
+  "Mark as fixed" and "Not a mistake". Also a "Practised" section on the summary, which fetches
+  again while the sweep is still running.
+- **Evals:**
+  - `evals/patterns.py`: 54 hand-grouped corrections in 13 gold patterns, across 8 conversations.
+    Look-alikes are deliberate: ser/estar vs tener expressions, por/para vs a for destination,
+    noun gender vs adjective agreement. A category-only baseline scores precision 0.41, so the
+    eval does separate good grouping from bad.
+  - `evals/memory.py`: a simulated B1 learner plus a judge.
+- **Tests:**
+  - API: 155. These cover the status rule, the evidence check, target choice and rest, idle and
+    re-sweep timing, failure and retry, and the endpoints.
+  - Web: 48.
+- **Checked by hand:** the store against Postgres with a stub model, and both screens at 390px.
+
+Not done yet:
+- **Run both evals:**
+  - `uv run python -m evals.patterns --runs 3`, which also decides whether Haiku is good enough as
+    `MEMORY_MODEL`
+  - `uv run python -m evals.memory --runs 3`, then a manual chat to see whether steering feels
+    natural
+- **Run the backfill** on your real history after `alembic upgrade head`.
+- **Not decided yet:** 2 targets per conversation, the 3-conversation mastery rule, and revealing
   practice on the summary.
