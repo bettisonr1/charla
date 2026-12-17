@@ -109,6 +109,7 @@ Full plan, with a vendor spike, MVP and follow-up steps 5.2–5.5: [phase-5-plan
 
 **Goal:** recurring mistakes carry across conversations. This is the project's main differentiator,
 and Phase 2 already stores the data it needs.
+Full plan, in steps 7.1–7.3: [phase-7-plan.md](phase-7-plan.md).
 
 - Aggregate corrections across conversations into an error profile (type, frequency, recency, status).
 - Feed the top few into the agent's context so it steers conversations towards them and checks
