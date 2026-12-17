@@ -59,7 +59,20 @@ def test_overlapping_prediction_with_right_fix_is_a_hit() -> None:
     )
     assert (r.matched, r.false_positives, r.fix_correct, r.category_correct) == (1, 0, 1, 1)
     assert r.passed
-    assert score_case(CASE, [p], 0, 1.0).fix_correct == 0
+    assert score_case(CASE, [p], 0, 1.0).fix_correct == 1  # same sentence, narrower span
+
+
+def test_fix_is_judged_on_the_resulting_sentence_not_the_span() -> None:
+    wide = Case(
+        id="w",
+        message="Dependo en mi madre.",
+        expected=(Expected("Dependo en", "Dependo de", "preposition"),),
+    )
+    right = _pred("Dependo en mi madre", 0, "Dependo de mi madre", ErrorCategory.PREPOSITION)
+    wrong = _pred("Dependo en mi madre", 0, "Dependo con mi madre", ErrorCategory.PREPOSITION)
+    assert score_case(wide, [right], 0, 1.0).fix_correct == 1
+    assert score_case(wide, [wrong], 0, 1.0).fix_correct == 0
+    assert score_case(wide, [wrong], 0, 1.0).matched == 1
 
 
 def test_alt_fix_is_accepted_and_wrong_category_still_matches() -> None:

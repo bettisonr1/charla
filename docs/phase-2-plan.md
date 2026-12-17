@@ -78,10 +78,20 @@ persistence, `user_message_saved`/`corrections` events, `MessageOut.corrections`
 sheet, `ended_at` + migration, `POST /conversations/{id}/end`, `GET /conversations/{id}/summary`,
 summary screen, read-only chat.
 
-Not done yet (needs `ANTHROPIC_API_KEY` and Rob's labels):
-- **Baseline eval run and Haiku-vs-Sonnet choice.** `correction_model` defaults to Haiku as an untested
-  guess. Run `uv run python -m evals.corrections --model <id> --runs 3 --split dev` for both models,
-  then commit the baseline with `git add -f api/evals/results/<file>.json`.
+Baseline eval (dev split, 3 runs, `claude-haiku-5-5`, result file in `api/evals/results/`): clean pass
+100%, false positives 0%, recall 88%, fix accuracy 92%, locate drop 0%, p50 1.4 s, p95 2.8 s.
+**Decision: Haiku** (`correction_model` default). Sonnet scored similarly (recall 90%, fix 93%, p95
+2.9 s), so the cheaper model wins. Fix accuracy compares the resulting sentence, not the span.
+
+Not done yet:
+- **Latency: accepted at p95 about 2.8 s (target was 2 s).** Measured cause: Haiku 5.5 thinks by default and
+  the hidden thinking tokens dominate (a clean message emits ~90 tokens for a ~15-token answer). Tried on
+  dev, 3 runs: `thinking: disabled` gives p95 1.5 s but clean pass 90.5%, recall 83.7%, fix accuracy 78.8%;
+  `effort: low` gives p95 2.5 s, recall 84.4%, fix accuracy 86%. Both are worse than the baseline on
+  quality, so the app keeps default thinking. Untried: recover quality with prompt examples while thinking
+  is off; stream corrections as they complete.
+- **Parser bug:** `parse_correction_report` fails on replies with trailing text (seen on `multi-02`).
+- **Holdout split** not yet run; run it once before changing the prompt or model.
 - **Real cases.** The 74 cases are synthetic. Add Rob's own past mistakes.
 - **The 2-second latency check** on real hardware.
 

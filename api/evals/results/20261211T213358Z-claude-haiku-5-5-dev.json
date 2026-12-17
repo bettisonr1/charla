@@ -1,0 +1,52 @@
+{
+  "model": "claude-haiku-5-5",
+  "split": "dev",
+  "runs": 3,
+  "date": "20261211T213358Z",
+  "git_sha": "62facc3",
+  "prompt_hash": "4bc66353b77f",
+  "metrics": {
+    "clean_pass_rate": {
+      "mean": 1.0,
+      "worst": 1.0
+    },
+    "false_positive_rate": {
+      "mean": 0.0,
+      "worst": 0.0
+    },
+    "recall": {
+      "mean": 0.8814814814814814,
+      "worst": 0.8666666666666667
+    },
+    "fix_accuracy": {
+      "mean": 0.9243589743589743,
+      "worst": 0.9
+    },
+    "category_accuracy": {
+      "mean": 0.9410256410256409,
+      "worst": 0.9230769230769231
+    },
+    "locate_drop_rate": {
+      "mean": 0.0,
+      "worst": 0.0
+    },
+    "latency_p50": {
+      "mean": 1.4144686526663766,
+      "worst": 1.3296345830003702
+    },
+    "latency_p95": {
+      "mean": 2.8025824166664584,
+      "worst": 3.0716339999999036
+    }
+  },
+  "failing_cases": [
+    "miss-01",
+    "order-02",
+    "order-03",
+    "prep-03",
+    "register-02",
+    "ser-estar-02",
+    "ser-estar-04",
+    "vocab-02"
+  ]
+}
