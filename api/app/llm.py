@@ -9,15 +9,22 @@ from anthropic import AsyncAnthropic
 from anthropic.types import MessageParam
 
 from app.config import settings
-from app.prompts import build_correction_input, build_correction_system_prompt
+from app.prompts import (
+    build_correction_input,
+    build_correction_system_prompt,
+    build_pattern_system_prompt,
+    format_pattern_input,
+)
 from app.schemas.conversation import InputMode
 from app.schemas.correction import CorrectionReport
+from app.schemas.memory import PatternAssignment, PatternInput
 from app.schemas.settings import DEFAULT_LEVEL, Level
 
 log = structlog.get_logger()
 
 MAX_TOKENS = 600
 CORRECTION_MAX_TOKENS = 1000
+PATTERN_MAX_TOKENS = 2000
 
 
 class LLMUnavailableError(Exception):
@@ -39,6 +46,10 @@ class LLM(Protocol):
         """Review one learner message. `context` is the agent turn it answers, if any."""
         ...
 
+    async def assign_patterns(self, data: PatternInput) -> PatternAssignment:
+        """Group one conversation's corrections into mistake patterns (docs/phase-7-plan.md)."""
+        ...
+
 
 def parse_correction_report(text: str) -> CorrectionReport:
     """Validate the model's JSON, tolerating a code fence or stray prose around it."""
@@ -46,6 +57,13 @@ def parse_correction_report(text: str) -> CorrectionReport:
     if start < 0 or end < start:
         raise ValueError("no JSON object in correction output")
     return CorrectionReport.model_validate_json(text[start : end + 1])
+
+
+def parse_pattern_assignment(text: str) -> PatternAssignment:
+    start, end = text.find("{"), text.rfind("}")
+    if start < 0 or end < start:
+        raise ValueError("no JSON object in pattern output")
+    return PatternAssignment.model_validate_json(text[start : end + 1])
 
 
 class AnthropicLLM:
@@ -94,6 +112,24 @@ class AnthropicLLM:
         )
         text = "".join(block.text for block in response.content if block.type == "text")
         return parse_correction_report(text)
+
+    async def assign_patterns(self, data: PatternInput) -> PatternAssignment:
+        client = self._get_client()
+        log.info(
+            "pattern_call",
+            model=settings.memory_model,
+            patterns=len(data.patterns),
+            corrections=len(data.corrections),
+            targets=len(data.targets),
+        )
+        response = await client.messages.create(
+            model=settings.memory_model,
+            max_tokens=PATTERN_MAX_TOKENS,
+            system=build_pattern_system_prompt(),
+            messages=[{"role": "user", "content": format_pattern_input(data)}],
+        )
+        text = "".join(block.text for block in response.content if block.type == "text")
+        return parse_pattern_assignment(text)
 
 
 @lru_cache

@@ -4,7 +4,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import settings
 from app.logging import configure_logging
-from app.routers import conversations, dashboard, health, voice
+from app.routers import conversations, dashboard, health, memory, voice
 from app.routers import settings as settings_router
 
 
@@ -20,6 +20,7 @@ def create_app() -> FastAPI:
     app.include_router(health.router)
     app.include_router(conversations.router)
     app.include_router(dashboard.router)
+    app.include_router(memory.router)
     app.include_router(settings_router.router)
     app.include_router(voice.router)
     structlog.get_logger().info("app_created", env=settings.env)

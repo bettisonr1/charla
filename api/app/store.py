@@ -1,17 +1,29 @@
 """Persistence for conversations, behind an interface so tests can run without Postgres."""
 
+from collections.abc import AsyncIterator, Callable, Sequence
+from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from datetime import UTC, datetime
 from typing import Annotated, Protocol
 from uuid import UUID
 
 from fastapi import Depends
-from sqlalchemy import select
+from sqlalchemy import and_, exists, or_, select
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.db import SessionLocal, get_session
-from app.models import Conversation, LearnerSettingsRow, Message
+from app.memory import PracticeRecord, SweepResult
+from app.models import (
+    Conversation,
+    LearnerSettingsRow,
+    Message,
+    MistakePattern,
+    PatternHit,
+    PatternPractice,
+)
 from app.schemas.conversation import InputMode
 from app.schemas.correction import StoredCorrections
+from app.schemas.memory import PatternStatus, StatusSource
 from app.schemas.settings import LearnerSettings
 
 LIST_LIMIT = 50
@@ -60,6 +72,42 @@ class Store(Protocol):
 
     async def end_conversation(self, conversation_id: UUID) -> Conversation | None:
         """Mark the conversation ended (idempotent: the first end time is kept)."""
+        ...
+
+    # --- learner memory (docs/phase-7-plan.md) ---
+
+    async def get_messages(self, message_ids: Sequence[UUID]) -> list[Message]: ...
+
+    async def list_patterns(self) -> list[MistakePattern]: ...
+
+    async def get_pattern(self, pattern_id: UUID) -> MistakePattern | None: ...
+
+    async def set_pattern_status(
+        self, pattern_id: UUID, status: PatternStatus, source: StatusSource
+    ) -> MistakePattern | None: ...
+
+    async def list_pattern_hits(self) -> list[PatternHit]:
+        """Oldest first."""
+        ...
+
+    async def list_practice(self) -> list[PracticeRecord]: ...
+
+    async def list_unswept_conversations(self) -> list[Conversation]:
+        """Never swept, or with messages newer than the last sweep. Oldest first."""
+        ...
+
+    async def recent_targets(self, conversations: int) -> list[set[UUID]]:
+        """Targeted pattern ids of the latest conversations, newest first (empty sets included)."""
+        ...
+
+    async def set_targets(self, conversation_id: UUID, pattern_ids: Sequence[UUID]) -> None: ...
+
+    async def list_targets(self, conversation_id: UUID) -> list[MistakePattern]: ...
+
+    async def save_sweep(
+        self, conversation_id: UUID, result: SweepResult, processed_at: datetime
+    ) -> None:
+        """Write one sweep in a single transaction, and mark the conversation processed."""
         ...
 
 
@@ -170,6 +218,183 @@ class SqlStore:
             await self._session.commit()
             await self._session.refresh(conversation)
         return conversation
+
+    async def get_messages(self, message_ids: Sequence[UUID]) -> list[Message]:
+        if not message_ids:
+            return []
+        result = await self._session.scalars(select(Message).where(Message.id.in_(message_ids)))
+        return list(result)
+
+    async def list_patterns(self) -> list[MistakePattern]:
+        result = await self._session.scalars(
+            select(MistakePattern).order_by(MistakePattern.created_at, MistakePattern.id)
+        )
+        return list(result)
+
+    async def get_pattern(self, pattern_id: UUID) -> MistakePattern | None:
+        return await self._session.get(MistakePattern, pattern_id, populate_existing=True)
+
+    async def set_pattern_status(
+        self, pattern_id: UUID, status: PatternStatus, source: StatusSource
+    ) -> MistakePattern | None:
+        pattern = await self.get_pattern(pattern_id)
+        if pattern is not None:
+            pattern.status = status.value
+            pattern.status_source = source.value
+            await self._session.commit()
+            await self._session.refresh(pattern)
+        return pattern
+
+    async def list_pattern_hits(self) -> list[PatternHit]:
+        result = await self._session.scalars(
+            select(PatternHit).order_by(PatternHit.created_at, PatternHit.id)
+        )
+        return list(result)
+
+    async def list_practice(self) -> list[PracticeRecord]:
+        rows = await self._session.execute(
+            select(PatternPractice, Conversation.created_at).join(
+                Conversation, Conversation.id == PatternPractice.conversation_id
+            )
+        )
+        return [
+            PracticeRecord(
+                conversation_id=p.conversation_id,
+                conversation_created_at=created_at,
+                pattern_id=p.pattern_id,
+                targeted=p.targeted,
+                hits=p.hits,
+                correct_uses=p.correct_uses,
+                evidence=list(p.evidence),
+            )
+            for p, created_at in rows.tuples()
+        ]
+
+    async def list_unswept_conversations(self) -> list[Conversation]:
+        newer_message = exists().where(
+            Message.conversation_id == Conversation.id,
+            Message.created_at > Conversation.memory_processed_at,
+        )
+        result = await self._session.scalars(
+            select(Conversation)
+            .where(or_(Conversation.memory_processed_at.is_(None), newer_message))
+            .order_by(Conversation.created_at)
+        )
+        return list(result)
+
+    async def recent_targets(self, conversations: int) -> list[set[UUID]]:
+        latest = list(
+            await self._session.scalars(
+                select(Conversation.id)
+                .order_by(Conversation.created_at.desc())
+                .limit(conversations)
+            )
+        )
+        rows = await self._session.execute(
+            select(PatternPractice.conversation_id, PatternPractice.pattern_id).where(
+                PatternPractice.conversation_id.in_(latest), PatternPractice.targeted
+            )
+        )
+        targets: dict[UUID, set[UUID]] = {cid: set() for cid in latest}
+        for conversation_id, pattern_id in rows.tuples():
+            targets[conversation_id].add(pattern_id)
+        return [targets[cid] for cid in latest]
+
+    async def set_targets(self, conversation_id: UUID, pattern_ids: Sequence[UUID]) -> None:
+        for pattern_id in pattern_ids:
+            self._session.add(
+                PatternPractice(
+                    conversation_id=conversation_id, pattern_id=pattern_id, targeted=True
+                )
+            )
+        await self._session.commit()
+
+    async def list_targets(self, conversation_id: UUID) -> list[MistakePattern]:
+        result = await self._session.scalars(
+            select(MistakePattern)
+            .join(PatternPractice, PatternPractice.pattern_id == MistakePattern.id)
+            .where(
+                and_(PatternPractice.conversation_id == conversation_id, PatternPractice.targeted)
+            )
+            .order_by(MistakePattern.created_at)
+        )
+        return list(result)
+
+    async def save_sweep(
+        self, conversation_id: UUID, result: SweepResult, processed_at: datetime
+    ) -> None:
+        session = self._session
+        for draft in result.new_patterns:
+            session.add(
+                MistakePattern(
+                    id=draft.id, label=draft.label, rule=draft.rule, category=draft.category.value
+                )
+            )
+        await session.flush()
+        if result.hits:
+            await session.execute(
+                insert(PatternHit)
+                .values(
+                    [
+                        {
+                            "pattern_id": h.pattern_id,
+                            "message_id": h.message_id,
+                            "correction_index": h.correction_index,
+                            "conversation_id": conversation_id,
+                            "created_at": h.created_at,
+                        }
+                        for h in result.hits
+                    ]
+                )
+                .on_conflict_do_nothing(index_elements=["message_id", "correction_index"])
+            )
+        for p in result.practice:
+            values = {
+                "targeted": p.targeted,
+                "hits": p.hits,
+                "correct_uses": p.correct_uses,
+                "evidence": p.evidence,
+            }
+            await session.execute(
+                insert(PatternPractice)
+                .values(conversation_id=conversation_id, pattern_id=p.pattern_id, **values)
+                .on_conflict_do_update(
+                    index_elements=["conversation_id", "pattern_id"], set_=values
+                )
+            )
+        patterns = {
+            p.id: p
+            for p in await session.scalars(
+                select(MistakePattern).where(
+                    MistakePattern.id.in_(set(result.statuses) | set(result.examples))
+                )
+            )
+        }
+        for pattern_id, (original, corrected) in result.examples.items():
+            patterns[pattern_id].example_original = original
+            patterns[pattern_id].example_corrected = corrected
+        for pattern_id, (status, source) in result.statuses.items():
+            patterns[pattern_id].status = status.value
+            patterns[pattern_id].status_source = source.value
+        conversation = await session.get(Conversation, conversation_id)
+        if conversation is not None:
+            conversation.memory_processed_at = processed_at
+        await session.commit()
+
+
+StoreFactory = Callable[[], AbstractAsyncContextManager[Store]]
+
+
+@asynccontextmanager
+async def _open_store() -> AsyncIterator[Store]:
+    async with SessionLocal() as session:
+        yield SqlStore(session, SessionLocal)
+
+
+def get_store_factory() -> StoreFactory:
+    """For background work that outlives the request (the memory sweep): a store with its own
+    database session."""
+    return _open_store
 
 
 async def get_store(session: Annotated[AsyncSession, Depends(get_session)]) -> Store:
